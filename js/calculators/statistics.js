@@ -118,7 +118,7 @@
         const pLess = normCdf(z(x));
         return { outputs: [{ label: `P(X < ${F(x)})`, value: pLess, digits: 4, primary: true }, { label: `P(X > ${F(x)})`, value: normCdf(-z(x)), digits: 4, primary: true }], formula: 'P(X<x) = Φ((x−μ)⁄σ)' };
       },
-      explain: '<p>Φ — функция распределения стандартной нормали. Вероятность попадания в интервал — разность значений Φ на границах. Используется приближение erf (погрешность &lt;1e−4).</p>',
+      explain: '<p>Φ — функция распределения стандартной нормали. Вероятность попадания в интервал — разность значений Φ на границах. Используется приближение erfc (относительная погрешность порядка 1e−7, хвосты распределения тоже точны).</p>',
       faq: [
         { q: 'Чем P(X < x) отличается от P(X > x)?', a: '<p><code>P(X < x)</code> — вероятность, что случайная величина окажется левее границы, это значение функции распределения <code>Φ((x−μ)⁄σ)</code>. <code>P(X > x)</code> — вероятность оказаться правее, она равна <code>1 − P(X < x)</code>. Сумма этих двух вероятностей всегда равна единице, потому что у непрерывного распределения вероятность попасть ровно в точку равна нулю.</p>' },
         { q: 'Почему нормальное распределение встречается так часто?', a: '<p>Из-за центральной предельной теоремы: сумма или среднее многих независимых случайных вкладов стремится к нормальному распределению, какими бы ни были исходные слагаемые. Поэтому рост, ошибки измерений, шум и многие агрегированные показатели хорошо описываются нормалью.</p>' },
@@ -177,7 +177,7 @@
         let sxy = 0, sxx = 0, syy = 0;
         for (let i = 0; i < n; i++) { sxy += (X[i] - mx) * (Y[i] - my); sxx += (X[i] - mx) ** 2; syy += (Y[i] - my) ** 2; }
         if (sxx === 0 || syy === 0) return { error: 'Один из рядов постоянный — корреляция не определена.' };
-        const r = sxy / Math.sqrt(sxx * syy);
+        const r0 = sxy / Math.sqrt(sxx * syy), r = Math.abs(r0) < 1e-12 ? 0 : r0;
         let strength = Math.abs(r) > 0.7 ? 'сильная' : Math.abs(r) > 0.4 ? 'умеренная' : Math.abs(r) > 0.2 ? 'слабая' : 'очень слабая/нет';
         return { outputs: [{ label: 'Коэффициент r', value: r, digits: 4, primary: true }, { label: 'r² (доля объяснённой дисперсии)', value: r * r, digits: 4 }], formula: 'r = Σ(x−x̄)(y−ȳ) ⁄ √(Σ(x−x̄)²·Σ(y−ȳ)²)', note: `Связь ${(r >= 0 ? 'положительная' : 'отрицательная')}, ${strength} (|r|=${F(Math.abs(r), 2)}).` };
       },
@@ -206,7 +206,9 @@
         let sxy = 0, sxx = 0, syy = 0;
         for (let i = 0; i < n; i++) { sxy += (X[i] - mx) * (Y[i] - my); sxx += (X[i] - mx) ** 2; syy += (Y[i] - my) ** 2; }
         if (sxx === 0) return { error: 'Все X одинаковы — наклон не определён.' };
-        const a = sxy / sxx, b = my - a * mx, r2 = syy ? (sxy * sxy) / (sxx * syy) : 1;
+        const a = sxy / sxx, b0 = my - a * mx;
+        // остаток вычитания близких чисел (1e-16) — это ноль, а не «8,9·10⁻¹⁶»
+        const b = Math.abs(b0) <= 1e-12 * Math.max(Math.abs(my), Math.abs(a * mx)) ? 0 : b0, r2 = syy ? (sxy * sxy) / (sxx * syy) : 1;
         const out = [{ label: 'Наклон a', value: a, digits: 4, primary: true }, { label: 'Свободный член b', value: b, digits: 4, primary: true }, { label: 'R²', value: r2, digits: 4 }];
         if (!Number.isNaN(v.predict)) out.push({ label: `Прогноз y(${F(v.predict)})`, value: a * v.predict + b, digits: 4, primary: true });
         return { outputs: out, formula: 'y = a·x + b,&nbsp; a = Σ(x−x̄)(y−ȳ)⁄Σ(x−x̄)²', note: `Уравнение: <b>y = ${F(a, 4)}·x ${b >= 0 ? '+' : '−'} ${F(Math.abs(b), 4)}</b>` };
