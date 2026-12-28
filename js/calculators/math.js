@@ -18,17 +18,51 @@
           if (v.b === 0) return { note: 'a=0 и b=0 — не уравнение.' };
           return { outputs: [{ label: 'Линейное: x', value: -v.c / v.b, primary: true }], formula: 'bx + c = 0 → x = −c⁄b' };
         }
-        const D = v.b * v.b - 4 * v.a * v.c;
+        // коэффициенты → целые с общим масштабом: D считается точно, D = 0 без «хвостов»
+        const dec = [v.a, v.b, v.c].map(window.CE.toDecimal);
+        const k = Math.max(...dec.map(d => d.k));
+        const [A, B, C] = dec.map(d => d.m * BigInt(10) ** BigInt(k - d.k));
+        const Di = B * B - BigInt(4) * A * C;
+        const D = Number(Di + 'e-' + 2 * k);
         const out = [{ label: 'Дискриминант D', value: D }];
+        const abs = x => x < 0 ? -x : x;
+        const sqrtInt = n => {                       // целый корень (Ньютон)
+          if (n < BigInt(2)) return n;
+          let x = BigInt(1) << BigInt(Math.ceil(n.toString(2).length / 2));
+          for (;;) { const y = (x + n / x) >> BigInt(1); if (y >= x) return x; x = y; }
+        };
+        const ratio = (p, q) => {                    // несократимая дробь p/q
+          let x = abs(p), y = abs(q);
+          while (y) [x, y] = [y, x % y];
+          if (q < 0) x = -x;
+          p /= x; q /= x;
+          return { value: Number(p) / Number(q), text: q === BigInt(1) ? '' : `${p}/${q}` };
+        };
+        const exact = list => {
+          const t = list.filter(r => r.text && r.text.length <= 24).map(r => r.text.replace('-', '−'));
+          return t.length ? `Точно дробью: ${t.join(' и ')}.` : undefined;
+        };
+        const s = sqrtInt(abs(Di));
         let note;
-        if (D > 0) {
-          const x1 = (-v.b + Math.sqrt(D)) / (2 * v.a), x2 = (-v.b - Math.sqrt(D)) / (2 * v.a);
+        if (Di === BigInt(0)) {
+          const x = ratio(-B, BigInt(2) * A);
+          out.push({ label: 'x (двойной)', value: x.value, primary: true });
+          note = exact([x]);
+        } else if (Di > 0) {
+          let x1, x2;
+          if (s * s === Di) {
+            const r1 = ratio(-B + s, BigInt(2) * A), r2 = ratio(-B - s, BigInt(2) * A);
+            x1 = r1.value; x2 = r2.value; note = exact([r1, r2]);
+          } else {                                   // без вычитания близких чисел
+            const root = Math.sqrt(D);
+            if (v.b >= 0) { x2 = (-v.b - root) / (2 * v.a); x1 = 2 * v.c / (-v.b - root); }
+            else { x1 = (-v.b + root) / (2 * v.a); x2 = 2 * v.c / (-v.b + root); }
+          }
           out.push({ label: 'x₁', value: x1, primary: true }, { label: 'x₂', value: x2, primary: true });
-        } else if (D === 0) {
-          out.push({ label: 'x (двойной)', value: -v.b / (2 * v.a), primary: true });
         } else {
-          const re = -v.b / (2 * v.a), im = Math.sqrt(-D) / (2 * v.a);
-          out.push({ label: 'x₁', text: `${F(re)} + ${F(im)}i`, primary: true }, { label: 'x₂', text: `${F(re)} − ${F(im)}i`, primary: true });
+          const re = B === BigInt(0) ? 0 : -v.b / (2 * v.a), im = Math.sqrt(-D) / Math.abs(2 * v.a);
+          const i = (im === 1 ? '' : F(im)) + 'i';
+          out.push({ label: 'x₁', text: re ? `${F(re)} + ${i}` : i, primary: true }, { label: 'x₂', text: re ? `${F(re)} − ${i}` : `−${i}`, primary: true });
           note = 'D&lt;0 — корни комплексные.';
         }
         return { outputs: out, formula: 'x = (−b ± √D) ⁄ 2a,&nbsp; D = b² − 4ac', note };
@@ -204,12 +238,13 @@
       inputs: [{ key: 'n', label: 'n' }, { key: 'r', label: 'r', optional: true }],
       compute(v) {
         if (Number.isNaN(v.n) || v.n < 0) return { note: 'Введите целое n ≥ 0.' };
-        const n = Math.round(v.n);
+        if (!Number.isInteger(v.n) || (!Number.isNaN(v.r) && !Number.isInteger(v.r))) return { error: 'n и r должны быть целыми числами.' };
+        const n = v.n;
         if (n > 170) return { error: 'n слишком велико (переполнение факториала, n ≤ 170).' };
         const fact = k => { let p = 1; for (let i = 2; i <= k; i++) p *= i; return p; };
         const out = [{ label: 'n!', value: fact(n) }];
         if (!Number.isNaN(v.r)) {
-          const r = Math.round(v.r);
+          const r = v.r;
           if (r < 0 || r > n) return { error: 'Нужно 0 ≤ r ≤ n.' };
           out.push({ label: `C(n,r) — сочетания`, value: fact(n) / (fact(r) * fact(n - r)), primary: true });
           out.push({ label: `A(n,r) — размещения`, value: fact(n) / fact(n - r), primary: true });
@@ -278,20 +313,26 @@
         { key: 'd', label: 'Знаменатель 2 (d)', default: 3 },
       ],
       compute(v) {
-        const a = Math.round(v.a), b = Math.round(v.b), c = Math.round(v.c), d = Math.round(v.d);
-        if ([a, b, c, d].some(Number.isNaN)) return { note: 'Введите a, b, c, d.' };
-        if (b === 0 || d === 0) return { error: 'Знаменатель не может быть 0.' };
+        if ([v.a, v.b, v.c, v.d].some(Number.isNaN)) return { note: 'Введите a, b, c, d.' };
+        if (v.b === 0 || v.d === 0) return { error: 'Знаменатель не может быть 0.' };
+        // десятичные части переводим в обыкновенную дробь: 1,5/2 = 15/20
+        const rat = (x, y) => {
+          const p = window.CE.toDecimal(x), q = window.CE.toDecimal(y), ten = BigInt(10);
+          return [p.m * ten ** BigInt(q.k), q.m * ten ** BigInt(p.k)];
+        };
+        const [a, b] = rat(v.a, v.b), [c, d] = rat(v.c, v.d), zero = BigInt(0);
         let num, den;
         if (v.op === 'add') { num = a * d + c * b; den = b * d; }
         else if (v.op === 'sub') { num = a * d - c * b; den = b * d; }
         else if (v.op === 'mul') { num = a * c; den = b * d; }
-        else { if (c === 0) return { error: 'Деление на дробь 0/d невозможно.' }; num = a * d; den = b * c; }
-        const g = (function gcd(x, y) { x = Math.abs(x); y = Math.abs(y); while (y) { [x, y] = [y, x % y]; } return x || 1; })(num, den);
+        else { if (c === zero) return { error: 'Деление на дробь 0/d невозможно.' }; num = a * d; den = b * c; }
+        let g = num < zero ? -num : num, y = den < zero ? -den : den;
+        while (y) [g, y] = [y, g % y];
         let sn = num / g, sd = den / g;
-        if (sd < 0) { sn = -sn; sd = -sd; }
-        const out = [{ label: 'Дробь', text: `${sn}/${sd}`, primary: true }, { label: 'Десятичная', value: sn / sd, digits: 6 }];
-        if (sd === 1) out.push({ label: 'Целое', value: sn });
-        return { outputs: out, formula: 'привести к общему знаменателю → сократить на НОД', note: g > 1 ? `Сократили на НОД = ${g}.` : 'Дробь уже несократима.' };
+        if (sd < zero) { sn = -sn; sd = -sd; }
+        const out = [{ label: 'Дробь', text: `${sn}/${sd}`, primary: true }, { label: 'Десятичная', value: Number(sn) / Number(sd), digits: 6 }];
+        if (sd === BigInt(1)) out.push({ label: 'Целое', value: Number(sn) });
+        return { outputs: out, formula: 'привести к общему знаменателю → сократить на НОД', note: g > BigInt(1) ? `Сократили на НОД = ${g}.` : 'Дробь уже несократима.' };
       },
       explain: '<p>Сложение/вычитание дробей — через общий знаменатель, умножение — «числитель на числитель», деление — умножением на обратную. Результат сокращается на НОД числителя и знаменателя.</p>',
       faq: [

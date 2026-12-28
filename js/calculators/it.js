@@ -190,7 +190,7 @@
       tags: ['timestamp', 'unix', 'время', 'дата', 'epoch', 'unixtime', 'utc', 'преобразование времени'],
       inputs: [
         { key: 'mode', label: 'Направление', options: [{ value: 'ts', label: 'Timestamp → дата' }, { value: 'date', label: 'Дата → timestamp' }], default: 'ts' },
-        { key: 'value', label: 'Значение', default: '1700000000', hint: 'Timestamp в секундах или дата ГГГГ-ММ-ДД ЧЧ:ММ:СС' },
+        { text: true, key: 'value', label: 'Значение', default: '1700000000', hint: 'Timestamp в секундах или дата ГГГГ-ММ-ДД ЧЧ:ММ:СС' },
       ],
       compute(v) {
         const raw = ((document.getElementById('in_value') || {}).value || '').trim();

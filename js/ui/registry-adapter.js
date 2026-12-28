@@ -18,11 +18,12 @@
     if (x === undefined || x === null || (typeof x === 'number' && !isFinite(x))) return '—';
     var n = Number(x);
     if (isNaN(n)) return '—';
+    if (n === 0) return '0';
+    if (CE.needsSci(n, dp)) return CE.sci(n);
     if (dp === undefined) {
       var a = Math.abs(n);
-      if (a !== 0 && (a < 1e-4 || a >= 1e12)) return n.toExponential(3).replace('.', ',').replace('e', '·10^');
       if (Number.isInteger(n)) dp = 0;
-      else if (a < 1) dp = 4;
+      else if (a < 1) dp = Math.max(4, 3 - Math.floor(Math.log10(a)));   // не меньше 4 значащих
       else if (a < 10) dp = 3;
       else dp = 2;
     }
@@ -91,6 +92,9 @@
       f.type = (opts.length <= 3 && maxLen <= 12) ? 'seg' : 'select';
       f.opts = opts;
       f.def = (inp.default != null) ? String(inp.default) : opts[0].v;
+    } else if (inp.text) {
+      f.type = 'text';
+      if (inp.default != null) f.def = String(inp.default);
     } else if (looksLikeList(inp)) {
       f.type = 'list';
       if (inp.default != null) f.def = String(inp.default);
