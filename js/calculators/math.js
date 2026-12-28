@@ -384,8 +384,11 @@
         // ответ не больше погрешности самой разности (усечение: h против 2h; округление f) → ноль
         const err1 = Math.abs((f(v.x0 + 2 * h) - f(v.x0 - 2 * h)) / (4 * h) - raw1);
         const noise1 = 4 * eps * (Math.abs(fp) + Math.abs(fm)) / (2 * h);
-        const d1 = Math.abs(raw1) <= Math.max(2 * err1, noise1) ? 0 : raw1;
-        const d2 = Math.abs(raw2) <= 4 * eps * (Math.abs(fp) + 2 * Math.abs(f0) + Math.abs(fm)) / (h * h) ? 0 : raw2;
+        // при полюсе или краю области определения оценка погрешности не конечна — тогда не обнуляем
+        const tol1 = Math.max(2 * err1, noise1);
+        const tol2 = 4 * eps * (Math.abs(fp) + 2 * Math.abs(f0) + Math.abs(fm)) / (h * h);
+        const d1 = Number.isFinite(f0) && Number.isFinite(err1) && Number.isFinite(tol1) && Math.abs(raw1) <= tol1 ? 0 : raw1;
+        const d2 = Number.isFinite(tol2) && Math.abs(raw2) <= tol2 ? 0 : raw2;
         return {
           outputs: [
             { label: "f′(x₀)", value: d1, digits: 5, primary: true },

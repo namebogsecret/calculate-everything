@@ -59,6 +59,7 @@ window.CE = (function () {
   }
   // остаток вычитания, ничтожный ОТНОСИТЕЛЬНО слагаемых, — это ноль (не общий порог: 2,5·10⁻⁴ остаётся)
   function snap(x, scale, rel) {
+    if (!Number.isFinite(x) || !Number.isFinite(scale)) return x;
     return Math.abs(x) <= (rel || 1e-12) * Math.abs(scale) ? 0 : x;
   }
 

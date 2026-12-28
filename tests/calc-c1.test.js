@@ -147,3 +147,17 @@ test('F4 «1.5,2.5» — два числа', () => {
 test('F5 конус r=h=0,1: значащие цифры не теряются', () => {
   assert.equal(out('cone', { r: 0.1, h: 0.1 }, /Объём/), '0,001047');
 });
+
+test('snap: бесконечности не превращаются в 0 (расходящийся интеграл, полюс в производной)', () => {
+  assert.equal(W.CE.snap(Infinity, Infinity), Infinity);
+  for (const [fx, b] of [['1/x', 1], ['Math.exp(x)', 800]]) {
+    const r = run('definite-integral', { fx, a: 0, b });
+    assert.ok(r.error, `${fx} [0;${b}] → ${JSON.stringify(r)}`);
+  }
+  for (const fx of ['1/x', 'Math.log(x)']) {
+    for (const x0 of [2e-6, 0]) {
+      const d = run('derivative-point', { fx, x0 }).outputs[0].value;
+      assert.notEqual(d, 0, `${fx} x0=${x0}`);
+    }
+  }
+});
