@@ -33,13 +33,72 @@ window.CE = (function () {
   }
 
   // ---- утилиты форматирования ----
+  const SUP = '⁰¹²³⁴⁵⁶⁷⁸⁹';
+  // стандартный вид: 2,5·10⁻⁴ (4 значащие цифры)
+  function sci(x) {
+    const [m, e] = Number(x).toExponential(3).split('e');
+    const exp = String(Number(e)).replace('-', '⁻').replace(/\d/g, d => SUP[d]);
+    return m.replace(/\.?0+$/, '').replace('.', ',') + '·10' + exp;
+  }
+  // когда обычная запись соврала бы: мелкое, огромное неточное или округлившееся в ноль
+  function needsSci(x, digits) {
+    const a = Math.abs(x);
+    if (a === 0) return false;
+    if (digits === 0 && a < 0.5) return false; // деньги: 0,3 копейки — это «0 ₽»
+    if (a < 1e-3) return true;
+    if (a >= 1e12 && !Number.isSafeInteger(x)) return true;
+    return digits !== undefined && Number(a.toFixed(digits)) === 0;
+  }
   function fmt(x, digits) {
     if (x === null || x === undefined || Number.isNaN(x)) return '—';
     if (!isFinite(x)) return '∞';
-    if (digits !== undefined) return Number(x).toLocaleString('ru-RU', { maximumFractionDigits: digits });
-    const a = Math.abs(x);
-    if (a !== 0 && (a < 1e-4 || a >= 1e9)) return x.toExponential(4);
-    return Number(x).toLocaleString('ru-RU', { maximumFractionDigits: 6 });
+    x = Number(x);
+    if (needsSci(x, digits)) return sci(x);
+    const s = x.toLocaleString('ru-RU', { maximumFractionDigits: digits !== undefined ? digits : 6 });
+    return /^[-−]0$/.test(s) ? '0' : s;
+  }
+  // остаток вычитания, ничтожный ОТНОСИТЕЛЬНО слагаемых, — это ноль (не общий порог: 2,5·10⁻⁴ остаётся)
+  function snap(x, scale, rel) {
+    if (!Number.isFinite(x) || !Number.isFinite(scale)) return x;
+    return Math.abs(x) <= (rel || 1e-12) * Math.abs(scale) ? 0 : x;
+  }
+
+  // ---- разбор ввода (единый для полей и списков) ----
+  // Одно число: десятичная запятая или точка, разряды пробелами («1 000», «12 345,6»).
+  // Всё остальное — NaN.
+  function parseNum(s) {
+    let t = String(s == null ? '' : s).trim().replace(/−/g, '-');
+    if (/^[+-]?\d{1,3}([ \u00a0\u202f]\d{3})+([.,]\d+)?$/.test(t)) t = t.replace(/[ \u00a0\u202f]/g, '');
+    t = t.replace(',', '.');
+    return /^[+-]?(\d+(\.\d*)?|\.\d+)(e[+-]?\d+)?$/i.test(t) ? Number(t) : NaN;
+  }
+  // Список: разделители — пробел, «;», перевод строки и запятая перед пробелом.
+  // Запятая внутри числа — десятичная; две и более в одном куске («1,2,3») — это перечисление.
+  // Разряды склеиваются только по неразрывному пробелу или перед группой «000» («1 000»).
+  function parseList(s) {
+    const src = String(s == null ? '' : s)
+      .replace(/(\d)[\u00a0\u202f](?=\d{3}(?!\d))/g, '$1')
+      .replace(/(^|[\s;])([+−-]?[1-9]\d{0,2}(?: 000)+)(?=$|[\s;.,])/g, (m, p, n) => p + n.replace(/ /g, ''));
+    const values = [], bad = [];
+    for (const tok of src.split(/[\s;]+|,(?=\s|;|$)/)) {
+      if (!tok) continue;
+      // есть точка → она десятичная, а запятая — разделитель («1.5,2.5»)
+      const split = tok.split(',').length > 2 || (tok.includes('.') && tok.includes(','));
+      for (const part of (split ? tok.split(',') : [tok])) {
+        if (!part) continue;
+        const x = parseNum(part);
+        if (Number.isFinite(x)) values.push(x); else bad.push(part);
+      }
+    }
+    return { values, bad };
+  }
+  // точная десятичная запись числа: x = m / 10^k (m — BigInt)
+  function toDecimal(x) {
+    const [mant, e] = String(x).split('e');
+    const [int, frac = ''] = mant.split('.');
+    let m = BigInt(int + frac), k = frac.length - Number(e || 0);
+    if (k < 0) { m *= BigInt(10) ** BigInt(-k); k = 0; }
+    return { m, k };
   }
 
   // ---- ленивый загрузчик тяжёлых библиотек (CAS и т.п.) ----
@@ -60,7 +119,7 @@ window.CE = (function () {
     return _scripts[src];
   }
 
-  return { CATEGORIES, registry, byId, register, fmt, loadScript };
+  return { CATEGORIES, registry, byId, register, fmt, snap, sci, needsSci, parseNum, parseList, toDecimal, loadScript };
 })();
 
 /* ============================================================

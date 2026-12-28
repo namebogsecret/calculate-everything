@@ -66,7 +66,7 @@
         if (Number.isNaN(v.val)) return { note: 'Введите значение.' };
         let c;
         if (v.from === 'C') c = v.val; else if (v.from === 'F') c = (v.val - 32) * 5 / 9; else c = v.val - 273.15;
-        return { outputs: [{ label: '°C Цельсий', value: c, digits: 2, primary: v.from !== 'C' }, { label: '°F Фаренгейт', value: c * 9 / 5 + 32, digits: 2, primary: v.from !== 'F' }, { label: 'K Кельвин', value: c + 273.15, digits: 2, primary: v.from !== 'K' }], formula: '°F = °C·9⁄5 + 32,&nbsp; K = °C + 273.15' };
+        return { outputs: [{ label: '°C Цельсий', value: c, digits: 2, primary: v.from !== 'C' }, { label: '°F Фаренгейт', value: window.CE.snap(c * 9 / 5 + 32, 32), digits: 2, primary: v.from !== 'F' }, { label: 'K Кельвин', value: c + 273.15, digits: 2, primary: v.from !== 'K' }], formula: '°F = °C·9⁄5 + 32,&nbsp; K = °C + 273.15' };
       },
       explain: '<p>0 °C = 32 °F = 273.15 K. Кельвин отсчитывается от абсолютного нуля.</p>',
       faq: [

@@ -25,13 +25,13 @@ window.addEventListener("unhandledrejection",function(ev){var r=ev.reason;p({typ
   <meta name="mobile-web-app-capable" content="yes">
   <link rel="stylesheet" href="/css/style.css">
   <link rel="stylesheet" href="/css/app.css">
-  <script src="/js/app.js"></script>
-  <script src="/js/calculators/calculators-index.js"></script>
-  <script src="/js/calculators/statistics.js"></script>
+  <script src="/js/app.js?v=09711333"></script>
+  <script src="/js/calculators/calculators-index.js?v=99afdeb5"></script>
+  <script src="/js/calculators/statistics.js?v=dff39f71"></script>
   <script src="/js/articles/articles-index.js"></script>
   <script src="/js/quiz.js"></script>
   <script src="/js/articles/statistics.js"></script>
-  <script src="/js/ui/registry-adapter.js"></script>
+  <script src="/js/ui/registry-adapter.js?v=a23764ab"></script>
   <script>
   (function(){ try{
     var th = JSON.parse(localStorage.getItem('ce_theme')||'"light"');
@@ -46,7 +46,7 @@ window.addEventListener("load",function(){try{window.goatcounter=window.goatcoun
   </script>
 </head>
 <body data-calc="descriptive">
-  <main id="app"><nav class="crumbs"><a href="/">← Все калькуляторы</a><span> · </span><span class="crumb-cat">📊 Статистика</span></nav><header class="calc-head"><h1>Описательная статистика</h1><p class="en">Descriptive Statistics</p><p class="desc">Среднее, медиана, мода, дисперсия, СКО по списку чисел.</p></header><p class="answer-lead">Описательная статистика сжимает набор чисел до нескольких показателей, которые отвечают на два вопроса: «где центр данных?» и «насколько данные разбросаны?». Центр описывают среднее , медиана и мода ; разброс — дисперсия и стандартное отклонение (СКО). Вместе они дают портрет выборки, не показывая…</p><dl class="keyfacts"><dt>Что считает</dt><dd>Описательная статистика сжимает набор чисел до нескольких показателей, которые отвечают на два вопроса: «где центр данных?» и «насколько данные разбросаны?». Центр описывают среднее , медиана и мода ; разброс — дисперсия и стандартное отклонение (СКО). Вместе они дают портрет выборки, не показывая…</dd><dt>Раздел</dt><dd>📊 Статистика</dd><dt>Что на выходе</dt><dd>Результат + формула + пошаговое решение + разбор примера</dd><dt>Стоимость</dt><dd>Бесплатно, без регистрации, прямо в браузере</dd></dl><section class="explain"><h2>Как это работает</h2><div><p>Базовые меры: среднее (центр), медиана (устойчива к выбросам), мода (самое частое), дисперсия и стандартное отклонение (разброс). Выборочная дисперсия делит на <code>n−1</code> (поправка Бесселя), генеральная — на <code>n</code>.</p></div></section><article class="article">
+  <main id="app"><nav class="crumbs"><a href="/">← Все калькуляторы</a><span> · </span><span class="crumb-cat">📊 Статистика</span></nav><header class="calc-head"><h1>Описательная статистика</h1><p class="en">Descriptive Statistics</p><p class="desc">Среднее, медиана, мода, дисперсия, СКО по списку чисел.</p></header><p class="answer-lead">Описательная статистика сжимает набор чисел до нескольких показателей, которые отвечают на два вопроса: «где центр данных?» и «насколько данные разбросаны?». Центр описывают среднее , медиана и мода ; разброс — дисперсия и стандартное отклонение (СКО). Вместе они дают портрет выборки, не показывая…</p><dl class="keyfacts"><dt>Что считает</dt><dd>Описательная статистика сжимает набор чисел до нескольких показателей, которые отвечают на два вопроса: «где центр данных?» и «насколько данные разбросаны?». Центр описывают среднее , медиана и мода ; разброс — дисперсия и стандартное отклонение (СКО). Вместе они дают портрет выборки, не показывая…</dd><dt>Раздел</dt><dd>📊 Статистика</dd><dt>Что на выходе</dt><dd>Результат + формула + пошаговое решение + разбор примера</dd><dt>Стоимость</dt><dd>Бесплатно, без регистрации, прямо в браузере</dd></dl><section class="explain"><h2>Как это работает</h2><div><p>Базовые меры: среднее (центр), медиана (устойчива к выбросам), мода (самое частое), дисперсия и стандартное отклонение (разброс). Выборочная дисперсия делит на <code>n−1</code> (поправка Бесселя), генеральная — на <code>n</code>. Ввод: числа разделяйте пробелом, «;» или новой строкой; запятая внутри числа — десятичная (1,5), разряды «000» можно отделять пробелом (1 000).</p></div></section><article class="article">
 <h2>Что это и что показывает</h2>
 <p>Описательная статистика сжимает набор чисел до нескольких показателей, которые отвечают на два вопроса: «где центр данных?» и «насколько данные разбросаны?». Центр описывают <b>среднее</b>, <b>медиана</b> и <b>мода</b>; разброс — <b>дисперсия</b> и <b>стандартное отклонение</b> (СКО). Вместе они дают портрет выборки, не показывая каждое значение по отдельности.</p>
 
@@ -98,7 +98,7 @@ window.addEventListener("load",function(){try{window.goatcounter=window.goatcoun
     </div></div><div class="net-band" style="background:#1C2536;border-top:1px solid rgba(255,255,255,.1);padding:36px 16px 28px;text-align:center;font-family:-apple-system,Segoe UI,Roboto,sans-serif"><div style="font-weight:700;color:#A9B0C0;font-size:12.5px;letter-spacing:.12em;text-transform:uppercase;margin-bottom:14px">Проекты сети</div><nav style="display:flex;flex-wrap:wrap;gap:10px 22px;justify-content:center;max-width:860px;margin:0 auto"><a style="color:#D9B477;text-decoration:none;font-size:14.5px;white-space:nowrap;font-weight:500" href="https://tutor.podlevskikh.com?utm_source=calculators&amp;utm_medium=netband">Репетитор физики и математики</a><a style="color:#D9B477;text-decoration:none;font-size:14.5px;white-space:nowrap;font-weight:500" href="https://calc.podlevskikh.com">Баллы ЕГЭ/ОГЭ</a><a style="color:#D9B477;text-decoration:none;font-size:14.5px;white-space:nowrap;font-weight:500" href="https://exam.podlevskikh.com?utm_source=calculators&amp;utm_medium=netband">Прогноз оценки за 2 мин</a><a style="color:#D9B477;text-decoration:none;font-size:14.5px;white-space:nowrap;font-weight:500" href="https://olymp.podlevskikh.com">Олимпиады физ-мат</a><a style="color:#D9B477;text-decoration:none;font-size:14.5px;white-space:nowrap;font-weight:500" href="https://events.podlevskikh.com">События Еревана</a><a style="color:#D9B477;text-decoration:none;font-size:14.5px;white-space:nowrap;font-weight:500" href="https://ideas.podlevskikh.com">Детские идеи заработка</a><a style="color:#D9B477;text-decoration:none;font-size:14.5px;white-space:nowrap;font-weight:500" href="https://podlevskikh.com">Главный сайт</a></nav></div></main>
   <script src="/js/vendor/react.production.min.js"></script>
   <script src="/js/vendor/react-dom.production.min.js"></script>
-  <script src="/js/ui/ui.build.js?v=2e2989c0"></script>
+  <script src="/js/ui/ui.build.js?v=39daa1c2"></script>
   <!-- RR-SNIPPET: session-replay (клики / время на странице). Неблокирующий:
   после window.load, ошибки проглатываются. Живёт в ШАБЛОНЕ генератора — вставка
   в готовые html стиралась бы следующей сборкой. -->

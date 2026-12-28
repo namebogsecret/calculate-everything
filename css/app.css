@@ -520,3 +520,7 @@ h1.tb-title{ font-family:inherit; margin:0; }
 .dt-content .app-cta,.dt-content .app-foot{ max-width:700px; }
 
 @media (prefers-reduced-motion: reduce){ *{ animation:none !important; transition:none !important; } }
+
+/* пояснение под ответом и поле с нечитаемым вводом */
+.res-note{ margin-top:14px; font-size:.9rem; line-height:1.45; color:var(--ink-2); overflow-wrap:anywhere; }
+.field input[aria-invalid="true"], .field textarea[aria-invalid="true"]{ outline:2px solid #d0453a; outline-offset:2px; border-radius:8px; }

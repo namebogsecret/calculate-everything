@@ -100,8 +100,8 @@
       compute(v) {
         if ([v.v0, v.a, v.t].some(Number.isNaN)) return { note: 'Введите v₀, a и t.' };
         if (v.t < 0) return { error: 'Время t не может быть отрицательным.' };
-        const vt = v.v0 + v.a * v.t;
-        const s = v.v0 * v.t + 0.5 * v.a * v.t * v.t;
+        const vt = window.CE.snap(v.v0 + v.a * v.t, v.v0);
+        const s = window.CE.snap(v.v0 * v.t + 0.5 * v.a * v.t * v.t, v.v0 * v.t);
         // Путь ≠ перемещение, если скорость меняет знак внутри [0, t] (тело развернулось)
         const tStop = v.a !== 0 ? -v.v0 / v.a : NaN;
         let path = Math.abs(s);

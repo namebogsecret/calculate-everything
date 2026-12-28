@@ -76,7 +76,7 @@
         const extra = Number.isNaN(v.extra) ? 0 : Math.max(0, v.extra);
         const i = v.rate / 100 / 12, n = Math.round(v.term * 12);
         const M = i === 0 ? v.amount / n : v.amount * i / (1 - Math.pow(1 + i, -n));
-        const baseTotalInterest = M * n - v.amount;
+        const baseTotalInterest = window.CE.snap(M * n - v.amount, v.amount, 1e-9);
         if (i > 0 && M + extra <= v.amount * i) return { note: 'Платёж меньше процентов — кредит не гасится. Увеличьте платёж или уменьшите ставку.' };
         let balance = v.amount, months = 0, interestPaid = 0;
         const pay = M + extra;
@@ -85,11 +85,11 @@
           interestPaid += interest;
           let principal = pay - interest;
           if (principal >= balance) { principal = balance; }
-          balance -= principal;
+          balance = window.CE.snap(balance - principal, v.amount, 1e-9); // копеечный хвост — не лишний месяц
           months++;
         }
         const years = Math.floor(months / 12), rem = months % 12;
-        const saved = baseTotalInterest - interestPaid;
+        const saved = window.CE.snap(baseTotalInterest - interestPaid, M * n, 1e-9);
         const monthsSaved = n - months;
         return {
           outputs: [
