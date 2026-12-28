@@ -379,8 +379,13 @@
         try { f = new Function('x', 'return (' + v.fx + ');'); f(v.x0); }
         catch (e) { return { error: 'Не удалось вычислить функцию.' }; }
         const h = 1e-6;
-        const d1 = (f(v.x0 + h) - f(v.x0 - h)) / (2 * h);
-        const d2 = (f(v.x0 + h) - 2 * f(v.x0) + f(v.x0 - h)) / (h * h);
+        const fp = f(v.x0 + h), fm = f(v.x0 - h), f0 = f(v.x0), eps = Number.EPSILON;
+        const raw1 = (fp - fm) / (2 * h), raw2 = (fp - 2 * f0 + fm) / (h * h);
+        // ответ не больше погрешности самой разности (усечение: h против 2h; округление f) → ноль
+        const err1 = Math.abs((f(v.x0 + 2 * h) - f(v.x0 - 2 * h)) / (4 * h) - raw1);
+        const noise1 = 4 * eps * (Math.abs(fp) + Math.abs(fm)) / (2 * h);
+        const d1 = Math.abs(raw1) <= Math.max(2 * err1, noise1) ? 0 : raw1;
+        const d2 = Math.abs(raw2) <= 4 * eps * (Math.abs(fp) + 2 * Math.abs(f0) + Math.abs(fm)) / (h * h) ? 0 : raw2;
         return {
           outputs: [
             { label: "f′(x₀)", value: d1, digits: 5, primary: true },
@@ -476,8 +481,9 @@
         catch (e) { return { error: 'Не удалось вычислить функцию.' }; }
         const n = 1000; const h = (v.b - v.a) / n;
         let s = f(v.a) + f(v.b);
-        for (let i = 1; i < n; i++) s += (i % 2 ? 4 : 2) * f(v.a + i * h);
-        const val = s * h / 3;
+        let abs = Math.abs(f(v.a)) + Math.abs(f(v.b));
+        for (let i = 1; i < n; i++) { const t = (i % 2 ? 4 : 2) * f(v.a + i * h); s += t; abs += Math.abs(t); }
+        const val = window.CE.snap(s * h / 3, abs * h / 3);
         if (!isFinite(val)) return { error: 'Интеграл расходится или функция не определена на отрезке.' };
         return {
           outputs: [{ label: '∫ₐᵇ f(x)dx', value: val, digits: 6, primary: true }],

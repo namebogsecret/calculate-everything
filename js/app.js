@@ -44,6 +44,7 @@ window.CE = (function () {
   function needsSci(x, digits) {
     const a = Math.abs(x);
     if (a === 0) return false;
+    if (digits === 0 && a < 0.5) return false; // деньги: 0,3 копейки — это «0 ₽»
     if (a < 1e-3) return true;
     if (a >= 1e12 && !Number.isSafeInteger(x)) return true;
     return digits !== undefined && Number(a.toFixed(digits)) === 0;
@@ -53,7 +54,12 @@ window.CE = (function () {
     if (!isFinite(x)) return '∞';
     x = Number(x);
     if (needsSci(x, digits)) return sci(x);
-    return x.toLocaleString('ru-RU', { maximumFractionDigits: digits !== undefined ? digits : 6 });
+    const s = x.toLocaleString('ru-RU', { maximumFractionDigits: digits !== undefined ? digits : 6 });
+    return /^[-−]0$/.test(s) ? '0' : s;
+  }
+  // остаток вычитания, ничтожный ОТНОСИТЕЛЬНО слагаемых, — это ноль (не общий порог: 2,5·10⁻⁴ остаётся)
+  function snap(x, scale, rel) {
+    return Math.abs(x) <= (rel || 1e-12) * Math.abs(scale) ? 0 : x;
   }
 
   // ---- разбор ввода (единый для полей и списков) ----
@@ -75,7 +81,9 @@ window.CE = (function () {
     const values = [], bad = [];
     for (const tok of src.split(/[\s;]+|,(?=\s|;|$)/)) {
       if (!tok) continue;
-      for (const part of (tok.split(',').length > 2 ? tok.split(',') : [tok])) {
+      // есть точка → она десятичная, а запятая — разделитель («1.5,2.5»)
+      const split = tok.split(',').length > 2 || (tok.includes('.') && tok.includes(','));
+      for (const part of (split ? tok.split(',') : [tok])) {
         if (!part) continue;
         const x = parseNum(part);
         if (Number.isFinite(x)) values.push(x); else bad.push(part);
@@ -110,7 +118,7 @@ window.CE = (function () {
     return _scripts[src];
   }
 
-  return { CATEGORIES, registry, byId, register, fmt, sci, needsSci, parseNum, parseList, toDecimal, loadScript };
+  return { CATEGORIES, registry, byId, register, fmt, snap, sci, needsSci, parseNum, parseList, toDecimal, loadScript };
 })();
 
 /* ============================================================

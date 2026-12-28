@@ -26,7 +26,7 @@
           outputs: [
             { label: 'Итоговая сумма', value: total, digits: 2, primary: true },
             { label: 'Внесено всего', value: contributed, digits: 2 },
-            { label: 'Начислено процентов', value: total - contributed, digits: 2 },
+            { label: 'Начислено процентов', value: window.CE.snap(total - contributed, total), digits: 2 },
           ],
           formula: 'FV = P(1+i)ᴺ + PMT·((1+i)ᴺ−1)⁄i,&nbsp; i = r⁄n',
         };
@@ -57,7 +57,7 @@
           outputs: [
             { label: 'Ежемесячный платёж', value: pay, digits: 2, primary: true },
             { label: 'Всего выплат за срок', value: total, digits: 2 },
-            { label: 'Переплата по процентам', value: total - v.P, digits: 2 },
+            { label: 'Переплата по процентам', value: window.CE.snap(total - v.P, v.P), digits: 2 },
           ],
           formula: 'Платёж = P·i·(1+i)ᴺ ⁄ ((1+i)ᴺ−1),&nbsp; i = r⁄12, N = лет·12',
           note: `Срок: <b>${N} мес.</b> Переплата = <b>${F((total / v.P - 1) * 100, 1)}%</b> от тела кредита.`,
@@ -132,6 +132,7 @@
         if ([v.C0, v.cf, v.years, v.r].some(Number.isNaN)) return { note: 'Заполните все поля.' };
         const i = v.r / 100; let npv = -Math.abs(v.C0);
         for (let t = 1; t <= Math.round(v.years); t++) npv += v.cf / Math.pow(1 + i, t);
+        npv = window.CE.snap(npv, v.C0);
         return { outputs: [{ label: 'NPV', value: npv, digits: 2, primary: true }], formula: 'NPV = −C₀ + Σ CFₜ ⁄ (1+r)ᵗ', note: npv >= 0 ? 'NPV ≥ 0 — проект создаёт стоимость.' : 'NPV &lt; 0 — проект разрушает стоимость при этой ставке.' };
       },
       explain: '<p>NPV приводит будущие денежные потоки к сегодняшнему дню по ставке дисконта <code>r</code> и вычитает начальные вложения. Положительный NPV — проект выгоден.</p>',

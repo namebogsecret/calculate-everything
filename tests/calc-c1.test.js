@@ -66,6 +66,7 @@ test('R4 ∀x≠0: без «e-9» и «10^+14», значение сохране
 test('R4 ∀x≠0, ∀digits: ненулевое число никогда не показано нулём', () => {
   for (const x of samples(500)) {
     for (let d = 0; d <= 6; d++) {
+      if (d === 0 && Math.abs(x) < 0.5) continue; // деньги: «0 ₽», см. F2
       for (const [name, s] of [['CE.fmt', W.CE.fmt(x, d)], ['window.fmt', W.fmt(x, d)]]) {
         assert.ok(unfmt(s.replace(/[\s\u00a0\u202f]/g, '')) !== 0, `${name}(${x}, ${d}) = «${s}»`);
         assert.doesNotMatch(s, BAD_EXP, `${name}(${x}, ${d}) = «${s}»`);
@@ -114,4 +115,35 @@ test('R1 доверительный интервал: нет «с вероятн
   const note = run('confidence-interval', { mean: 100, sd: 15, n: 36, conf: 95 }).note;
   assert.doesNotMatch(note, /с вероятностью[^.\[]*лежит/i);
   assert.match(note, /накро/i, note); // FAQ: «около 95% таких интервалов накроют истинное среднее»
+});
+
+// ---------- F1: машинный шум — это ноль ----------
+const out = (id, vals, re) => shown(run(id, vals).outputs.find(o => re.test(o.label)));
+test('F1 производная и интегралы: шум показан как «0», а не 1·10⁻¹²', () => {
+  assert.equal(out('derivative-point', { fx: 'x*x*x', x0: 0 }, /^f′/), '0');
+  for (const fx of ['Math.sin(x)', 'x*x*x']) assert.equal(out('definite-integral', { fx, a: -1, b: 1 }, /∫/), '0', fx);
+});
+test('F1 реальные малые значения не обнуляются', () => {
+  assert.equal(unfmt(out('derivative-point', { fx: 'x*x*x', x0: 1e-4 }, /^f′/)) > 2.9e-8, true);
+  assert.equal(unfmt(out('definite-integral', { fx: 'x*x', a: 0, b: 0.001 }, /∫/)) > 3.3e-10, true);
+});
+test('F1 досрочное погашение с доплатой 0: экономия 0 ₽ и 0 мес', () => {
+  for (const v of [{ amount: 3e6, rate: 12, term: 15 }, { amount: 5e6, rate: 18, term: 20 }, { amount: 1e6, rate: 0, term: 7 }]) {
+    const id = 'mortgage-early-payoff';
+    assert.equal(out(id, { ...v, extra: 0 }, /Экономия/), '0', JSON.stringify(v));
+    assert.equal(out(id, { ...v, extra: 0 }, /сократится/), '0', JSON.stringify(v));
+  }
+});
+test('F2 digits=0: меньше 0,5 — это «0», без стандартного вида и «-0»', () => {
+  for (const x of [1.7e-7, -6e-9, 0.3, -0.3]) {
+    assert.equal(W.CE.fmt(x, 0), '0');
+    assert.equal(W.fmt(x, 0), '0');
+  }
+});
+test('F4 «1.5,2.5» — два числа', () => {
+  assert.deepEqual([...W.CE.parseList('1.5,2.5').values], [1.5, 2.5]);
+  assert.deepEqual([...W.CE.parseList('1,5 2,5').values], [1.5, 2.5]);
+});
+test('F5 конус r=h=0,1: значащие цифры не теряются', () => {
+  assert.equal(out('cone', { r: 0.1, h: 0.1 }, /Объём/), '0,001047');
 });

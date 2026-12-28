@@ -32,6 +32,7 @@
     var parts = s.split('.'), int = parts[0], frac = parts[1];
     var neg = int.charAt(0) === '-'; if (neg) int = int.slice(1);
     int = int.replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+    if (neg && /^[0 ]+$/.test(int) && !frac) neg = false; // не «-0»
     return (neg ? '-' : '') + int + (frac ? (',' + frac) : '');
   };
   // «сырое» значение для копирования (точка-десятичный, без группировки)
@@ -200,6 +201,10 @@
   /* Догрузка полного калькулятора: возвращает Promise с той же записью CALCS —
      объект мутируется на месте, потому что на него уже ссылается UI. */
   var pending = {};
+  function calcUrl(name) {
+    var v = (window.CE_CALC_VER || {})[name];
+    return '/js/calculators/' + name + '.js' + (v ? '?v=' + v : '');
+  }
   window.CEensure = function (id) {
     var entry = window.CALCS.find(function (c) { return c.id === id; });
     if (!entry) return Promise.reject(new Error('нет калькулятора ' + id));
@@ -209,10 +214,10 @@
     if (!file || !CE.loadScript) return Promise.reject(new Error('нечего грузить для ' + id));
     var deps = (window.CE_CALC_DEPS || {})[file] || [];
     var chain = deps.reduce(function (p, d) {
-      return p.then(function () { return CE.loadScript('/js/calculators/' + d + '.js'); });
+      return p.then(function () { return CE.loadScript(calcUrl(d)); });
     }, Promise.resolve());
     pending[id] = chain
-      .then(function () { return CE.loadScript('/js/calculators/' + file + '.js'); })
+      .then(function () { return CE.loadScript(calcUrl(file)); })
       .then(function () {
         var def = CE.byId[id];      // byId в движке — объект-словарь, не функция
         if (!def) throw new Error('файл ' + file + ' загружен, но ' + id + ' в нём не нашёлся');

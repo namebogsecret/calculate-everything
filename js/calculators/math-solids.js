@@ -1,6 +1,8 @@
 /* Объёмы и площади 3D-фигур — закрывают школьное предметное ядро (мост в воронку). */
 (function () {
-  const F = (x, d) => window.CE.fmt(x, d);
+  // меньше единицы — без округления до d знаков: 0,001047 не должно стать 0,001
+  const dg = (x, d) => Math.abs(x) < 1 ? undefined : d;
+  const F = (x, d) => window.CE.fmt(x, dg(x, d));
   const PI = Math.PI;
 
   window.CE.register('math', [
@@ -16,9 +18,9 @@
         const S = 4 * PI * v.r * v.r;
         return {
           outputs: [
-            { label: 'Объём V', value: V, digits: 4, unit: 'ед.³', primary: true },
-            { label: 'Площадь поверхности S', value: S, digits: 4, unit: 'ед.²' },
-            { label: 'Диаметр', value: 2 * v.r, digits: 4, unit: 'ед.' },
+            { label: 'Объём V', value: V, digits: dg(V, 4), unit: 'ед.³', primary: true },
+            { label: 'Площадь поверхности S', value: S, digits: dg(S, 4), unit: 'ед.²' },
+            { label: 'Диаметр', value: 2 * v.r, digits: dg(2 * v.r, 4), unit: 'ед.' },
           ],
           formula: '<span>V = 4⁄3 · π · r³</span>',
           steps: [
@@ -48,9 +50,9 @@
         const d = v.a * Math.sqrt(3);
         return {
           outputs: [
-            { label: 'Объём V', value: V, digits: 4, unit: 'ед.³', primary: true },
-            { label: 'Площадь поверхности S', value: S, digits: 4, unit: 'ед.²' },
-            { label: 'Диагональ d', value: d, digits: 4, unit: 'ед.' },
+            { label: 'Объём V', value: V, digits: dg(V, 4), unit: 'ед.³', primary: true },
+            { label: 'Площадь поверхности S', value: S, digits: dg(S, 4), unit: 'ед.²' },
+            { label: 'Диагональ d', value: d, digits: dg(d, 4), unit: 'ед.' },
           ],
           formula: '<span>V = a³</span>',
           steps: [
@@ -81,9 +83,9 @@
         const Spol = 2 * PI * v.r * (v.r + v.h);
         return {
           outputs: [
-            { label: 'Объём V', value: V, digits: 4, unit: 'ед.³', primary: true },
-            { label: 'Боковая поверхность Sбок', value: Sbok, digits: 4, unit: 'ед.²' },
-            { label: 'Полная поверхность Sполн', value: Spol, digits: 4, unit: 'ед.²' },
+            { label: 'Объём V', value: V, digits: dg(V, 4), unit: 'ед.³', primary: true },
+            { label: 'Боковая поверхность Sбок', value: Sbok, digits: dg(Sbok, 4), unit: 'ед.²' },
+            { label: 'Полная поверхность Sполн', value: Spol, digits: dg(Spol, 4), unit: 'ед.²' },
           ],
           formula: '<span>V = π · r² · h</span>',
           steps: [
@@ -115,10 +117,10 @@
         const Spol = PI * v.r * (v.r + l);
         return {
           outputs: [
-            { label: 'Объём V', value: V, digits: 4, unit: 'ед.³', primary: true },
-            { label: 'Образующая l', value: l, digits: 4, unit: 'ед.' },
-            { label: 'Боковая поверхность Sбок', value: Sbok, digits: 4, unit: 'ед.²' },
-            { label: 'Полная поверхность Sполн', value: Spol, digits: 4, unit: 'ед.²' },
+            { label: 'Объём V', value: V, digits: dg(V, 4), unit: 'ед.³', primary: true },
+            { label: 'Образующая l', value: l, digits: dg(l, 4), unit: 'ед.' },
+            { label: 'Боковая поверхность Sбок', value: Sbok, digits: dg(Sbok, 4), unit: 'ед.²' },
+            { label: 'Полная поверхность Sполн', value: Spol, digits: dg(Spol, 4), unit: 'ед.²' },
           ],
           formula: '<span>V = 1⁄3 · π · r² · h</span>',
           steps: [
@@ -150,9 +152,9 @@
         const d = Math.sqrt(v.a * v.a + v.b * v.b + v.c * v.c);
         return {
           outputs: [
-            { label: 'Объём V', value: V, digits: 4, unit: 'ед.³', primary: true },
-            { label: 'Площадь поверхности S', value: S, digits: 4, unit: 'ед.²' },
-            { label: 'Диагональ d', value: d, digits: 4, unit: 'ед.' },
+            { label: 'Объём V', value: V, digits: dg(V, 4), unit: 'ед.³', primary: true },
+            { label: 'Площадь поверхности S', value: S, digits: dg(S, 4), unit: 'ед.²' },
+            { label: 'Диагональ d', value: d, digits: dg(d, 4), unit: 'ед.' },
           ],
           formula: '<span>V = a · b · c</span>',
           steps: [
@@ -184,10 +186,10 @@
         const Spol = v.a * v.a + 2 * v.a * m;
         return {
           outputs: [
-            { label: 'Объём V', value: V, digits: 4, unit: 'ед.³', primary: true },
-            { label: 'Апофема m', value: m, digits: 4, unit: 'ед.' },
-            { label: 'Боковая поверхность Sбок', value: Sbok, digits: 4, unit: 'ед.²' },
-            { label: 'Полная поверхность Sполн', value: Spol, digits: 4, unit: 'ед.²' },
+            { label: 'Объём V', value: V, digits: dg(V, 4), unit: 'ед.³', primary: true },
+            { label: 'Апофема m', value: m, digits: dg(m, 4), unit: 'ед.' },
+            { label: 'Боковая поверхность Sбок', value: Sbok, digits: dg(Sbok, 4), unit: 'ед.²' },
+            { label: 'Полная поверхность Sполн', value: Spol, digits: dg(Spol, 4), unit: 'ед.²' },
           ],
           formula: '<span>V = a² · h ⁄ 3</span>',
           steps: [

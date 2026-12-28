@@ -38,7 +38,7 @@
       compute(v) {
         const a = parseList(v.data);
         if (a.length < 1) return { note: 'Введите хотя бы одно число.' };
-        const n = a.length, sum = a.reduce((s, x) => s + x, 0), mean = sum / n;
+        const n = a.length, sum = window.CE.snap(a.reduce((s, x) => s + x, 0), a.reduce((s, x) => s + Math.abs(x), 0)), mean = sum / n;
         const sorted = [...a].sort((x, y) => x - y);
         const median = n % 2 ? sorted[(n - 1) / 2] : (sorted[n / 2 - 1] + sorted[n / 2]) / 2;
         const freq = {}; let mode = [], mx = 0;
@@ -176,6 +176,7 @@
         const n = X.length, mx = X.reduce((s, a) => s + a, 0) / n, my = Y.reduce((s, a) => s + a, 0) / n;
         let sxy = 0, sxx = 0, syy = 0;
         for (let i = 0; i < n; i++) { sxy += (X[i] - mx) * (Y[i] - my); sxx += (X[i] - mx) ** 2; syy += (Y[i] - my) ** 2; }
+        sxy = window.CE.snap(sxy, Math.sqrt(sxx * syy));
         if (sxx === 0 || syy === 0) return { error: 'Один из рядов постоянный — корреляция не определена.' };
         const r0 = sxy / Math.sqrt(sxx * syy), r = Math.abs(r0) < 1e-12 ? 0 : r0;
         let strength = Math.abs(r) > 0.7 ? 'сильная' : Math.abs(r) > 0.4 ? 'умеренная' : Math.abs(r) > 0.2 ? 'слабая' : 'очень слабая/нет';
@@ -205,12 +206,13 @@
         const n = X.length, mx = X.reduce((s, a) => s + a, 0) / n, my = Y.reduce((s, a) => s + a, 0) / n;
         let sxy = 0, sxx = 0, syy = 0;
         for (let i = 0; i < n; i++) { sxy += (X[i] - mx) * (Y[i] - my); sxx += (X[i] - mx) ** 2; syy += (Y[i] - my) ** 2; }
+        sxy = window.CE.snap(sxy, Math.sqrt(sxx * syy));
         if (sxx === 0) return { error: 'Все X одинаковы — наклон не определён.' };
         const a = sxy / sxx, b0 = my - a * mx;
         // остаток вычитания близких чисел (1e-16) — это ноль, а не «8,9·10⁻¹⁶»
         const b = Math.abs(b0) <= 1e-12 * Math.max(Math.abs(my), Math.abs(a * mx)) ? 0 : b0, r2 = syy ? (sxy * sxy) / (sxx * syy) : 1;
         const out = [{ label: 'Наклон a', value: a, digits: 4, primary: true }, { label: 'Свободный член b', value: b, digits: 4, primary: true }, { label: 'R²', value: r2, digits: 4 }];
-        if (!Number.isNaN(v.predict)) out.push({ label: `Прогноз y(${F(v.predict)})`, value: a * v.predict + b, digits: 4, primary: true });
+        if (!Number.isNaN(v.predict)) out.push({ label: `Прогноз y(${F(v.predict)})`, value: window.CE.snap(a * v.predict + b, Math.abs(a * v.predict) + Math.abs(b)), digits: 4, primary: true });
         return { outputs: out, formula: 'y = a·x + b,&nbsp; a = Σ(x−x̄)(y−ȳ)⁄Σ(x−x̄)²', note: `Уравнение: <b>y = ${F(a, 4)}·x ${b >= 0 ? '+' : '−'} ${F(Math.abs(b), 4)}</b>` };
       },
       explain: '<p>Метод наименьших квадратов подбирает прямую, минимизирующую сумму квадратов отклонений. <code>R²</code> — качество подгонки (1 = идеально). Можно сразу спрогнозировать y для нового x. Ввод: числа разделяйте пробелом, «;» или новой строкой; запятая внутри числа — десятичная (1,5), разряды «000» можно отделять пробелом (1 000).</p>',
