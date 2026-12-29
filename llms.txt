@@ -42,9 +42,9 @@
 - [Степень и корень (Power & Root)](https://calculators.podlevskikh.com/calc/power-root.html): xⁿ и корень n-й степени.
 - [Дроби — сложить, вычесть, умножить, разделить (Fraction Calculator)](https://calculators.podlevskikh.com/calc/fractions.html): a/b ∘ c/d с сокращением до несократимой дроби.
 - [Линейное уравнение (Linear Equation)](https://calculators.podlevskikh.com/calc/linear-equation.html): ax + b = 0 — найти корень.
-- [Производная в точке (Derivative at a Point)](https://calculators.podlevskikh.com/calc/derivative-point.html): Значения f′(x₀) и f″(x₀) по точным формулам производных.
+- [Производная в точке (численно) (Numerical Derivative)](https://calculators.podlevskikh.com/calc/derivative-point.html): Значение f′(x₀) методом центральной разности — для любой формулы.
 - [Производная функции (символьно) (Symbolic Derivative)](https://calculators.podlevskikh.com/calc/derivative-symbolic.html): f′(x) в виде формулы для любого выражения — sin, cos, eˣ, ln, степени, цепное правило.
-- [Определённый интеграл (Definite Integral)](https://calculators.podlevskikh.com/calc/definite-integral.html): ∫ₐᵇ f(x)dx через первообразную — площадь под кривой.
+- [Определённый интеграл (численно) (Definite Integral)](https://calculators.podlevskikh.com/calc/definite-integral.html): ∫ₐᵇ f(x)dx методом Симпсона — площадь под кривой.
 - [Объём и площадь шара (Sphere)](https://calculators.podlevskikh.com/calc/sphere.html): V = 4⁄3·π·r³ и площадь поверхности S = 4πr² по радиусу.
 - [Объём и площадь куба (Cube)](https://calculators.podlevskikh.com/calc/cube.html): V = a³, полная поверхность S = 6a² и диагональ по ребру.
 - [Объём и площадь цилиндра (Cylinder)](https://calculators.podlevskikh.com/calc/cylinder.html): V = πr²h, боковая и полная поверхность по радиусу и высоте.
