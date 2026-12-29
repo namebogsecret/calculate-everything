@@ -41,7 +41,7 @@ function parseVals(fields, raw){
   return out;
 }
 // общий разбор из js/app.js; запасной путь — пока у посетителя в кэше старый app.js
-function parseNum(s){ return window.CE&&CE.parseNum ? CE.parseNum(s) : Number(s.replace(',','.')); }
+function parseNum(s){ return window.CE&&CE.parseNum ? CE.parseNum(s) : Number(s.replace(/−/g,'-').replace(',','.')); }
 // поля, которые не читаются как число/список: подсвечиваем и ответа не даём
 function invalidFields(fields, raw){
   return (fields||[]).filter(f=>{ const t=f.type||'num'; const s=String(raw[f.k]==null?'':raw[f.k]).trim();
@@ -447,8 +447,8 @@ function ListM({calcs, nav, favs, toggleFav}){
 function CalcScreenM({calc, nav, fav, toggleFav, pushRecent, showToast, scrollRef}){
   const cat = catById(calc.cat);
   const {raw,setF,fields,res,hero,rest,loading,booting,invalid} = useCalcState(calc);
-  const [openSteps, setOpenSteps] = useState(false);
-  useEffect(()=>{ pushRecent(calc.id); setOpenSteps(false); },[calc.id]);
+  const [openSteps, setOpenSteps] = useState(true);
+  useEffect(()=>{ pushRecent(calc.id); setOpenSteps(true); },[calc.id]);
   return (
     <>
       <header className="topbar">
@@ -633,30 +633,33 @@ function CalcDetailD({calc, nav, fav, toggleFav, pushRecent, showToast}){
    id={'in_'+f.k}: воспроизводит DOM-контракт старого движка — некоторые
    compute() читают свободный текст напрямую из DOM (например символьная
    производная: in_expr / in_vr). */
+/* Цифровая клавиатура iPhone (inputMode decimal) не имеет минуса и пробела, поэтому
+   она только у величин, которые отрицательными не бывают. */
+const UNSIGNED_UNITS = ['кг','Ом','м²','м³','кг/м³','Гц','лет'];
 function Field({f, value, onChange, invalid}){
   const type = f.type||'num';
   const bad = invalid || undefined;
   const id = 'in_'+f.k;
   if(type==='seg')
-    return <div className="field"><label>{f.label}</label>
-      <div className="seg-wrap"><div className="seg">{ f.opts.map(o=><button key={o.v} className={(value||f.def)===o.v?'on':''} onClick={()=>onChange(o.v)}>{o.label}</button>) }</div></div></div>;
+    return <div className="field"><label id={id+'_label'}>{f.label}</label>
+      <div className="seg-wrap"><div className="seg" role="group" aria-labelledby={id+'_label'}>{ f.opts.map(o=><button key={o.v} className={(value||f.def)===o.v?'on':''} onClick={()=>onChange(o.v)}>{o.label}</button>) }</div></div></div>;
   if(type==='select')
-    return <div className="field"><label>{f.label}</label>
+    return <div className="field"><label htmlFor={id}>{f.label}</label>
       <div className="inwrap"><select id={id} value={value||f.def} onChange={e=>onChange(e.target.value)}>{ f.opts.map(o=><option key={o.v} value={o.v}>{o.label}</option>) }</select></div></div>;
   if(type==='list')
-    return <div className="field col"><label>{f.label}</label>
-      <textarea id={id} aria-invalid={bad} value={value} onChange={e=>onChange(e.target.value)} placeholder={f.ph} inputMode="decimal" spellCheck="false"/></div>;
+    return <div className="field col"><label htmlFor={id}>{f.label}</label>
+      <textarea id={id} aria-invalid={bad} value={value} onChange={e=>onChange(e.target.value)} placeholder={f.ph} spellCheck="false"/></div>;
   if(type==='expr')
-    return <div className="field col"><label>{f.label} <small>{f.hint||'операторы + − * / ^, функции sin cos exp ln sqrt'}</small></label>
+    return <div className="field col"><label htmlFor={id}>{f.label} <small>{f.hint||'операторы + − * / ^, функции sin cos exp ln sqrt'}</small></label>
       <input id={id} className="mono" value={value} onChange={e=>onChange(e.target.value)} placeholder={f.ph} spellCheck="false" autoCapitalize="off"/></div>;
   if(type==='text')
-    return <div className="field"><label>{f.label}</label>
+    return <div className="field"><label htmlFor={id}>{f.label}</label>
       <div className="inwrap"><input id={id} value={value} placeholder={f.ph} onChange={e=>onChange(e.target.value)} spellCheck="false" autoCapitalize="off"/></div></div>;
   if(type==='date')
-    return <div className="field"><label>{f.label}</label>
+    return <div className="field"><label htmlFor={id}>{f.label}</label>
       <div className="inwrap"><input id={id} type="date" value={value} onChange={e=>onChange(e.target.value)}/></div></div>;
-  return <div className="field"><label>{f.label}</label>
-    <div className="inwrap"><input id={id} aria-invalid={bad} inputMode="decimal" value={value} placeholder={f.ph||'0'} onChange={e=>onChange(e.target.value)}/>{ f.unit && <span className="unit">{f.unit}</span> }</div></div>;
+  return <div className="field"><label htmlFor={id}>{f.label}</label>
+    <div className="inwrap"><input id={id} aria-invalid={bad} inputMode={UNSIGNED_UNITS.includes(f.unit)?'decimal':undefined} value={value} placeholder={f.ph||'0'} onChange={e=>onChange(e.target.value)}/>{ f.unit && <span className="unit">{f.unit}</span> }</div></div>;
 }
 
 /* ---------------- routing ---------------- */

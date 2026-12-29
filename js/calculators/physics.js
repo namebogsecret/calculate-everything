@@ -2,17 +2,34 @@
 (function () {
   const F = (x, d) => window.CE.fmt(x, d);
 
-  // helper: для соотношения a = b*c — найти единственную пустую из {a,b,c}
-  function solve3(v, ka, kb, kc, rel) {
-    // rel: a = b*c
-    const a = v[ka], b = v[kb], c = v[kc];
+  // helper: для соотношения a = b*c — найти единственную пустую из {a,b,c}.
+  // opts.names — названия величин; opts.nonneg — те, что физически не бывают отрицательными
+  // (знак остальных законен); opts.zero — своё объяснение деления на ноль.
+  // Возвращает {missing, value} либо {missing: null, res} — готовый ответ без числа.
+  function solve3(v, ka, kb, kc, opts) {
+    const { names, nonneg = [], zero = {} } = opts;
+    const stop = res => ({ missing: null, res });
     const blanks = [ka, kb, kc].filter(k => Number.isNaN(v[k]));
-    if (blanks.length === 0) return { missing: null, msg: 'Заполнено всё — оставьте одно поле пустым, чтобы вычислить его.' };
-    if (blanks.length > 1) return { missing: null, msg: 'Заполните любые два поля — третье вычислю.' };
+    if (blanks.length === 0) return stop({ note: 'Заполнено всё — оставьте одно поле пустым, чтобы вычислить его.' });
+    if (blanks.length > 1) return stop({ note: 'Заполните любые два поля — третье вычислю.' });
     const m = blanks[0];
-    if (m === ka) return { missing: ka, value: b * c };
-    if (m === kb) return { missing: kb, value: a / c };
-    return { missing: kc, value: a / b };
+    const neg = nonneg.find(k => v[k] < 0);
+    if (neg) return stop({ error: `Величина «${names[neg]}» не может быть отрицательной.` });
+    let value;
+    if (m === ka) value = v[kb] * v[kc];
+    else {
+      const d = m === kb ? kc : kb; // a = b·c → искомое = a ⁄ d
+      if (v[d] === 0) {
+        if (zero[m]) return stop({ error: zero[m](v[ka]) });
+        return stop({ error: v[ka] === 0
+          ? `«${names[ka]}» и «${names[d]}» равны 0 — подойдёт любое значение, однозначного ответа нет.`
+          : `Делить на ноль нельзя: при нулевом значении «${names[d]}» величину «${names[m]}» найти невозможно — решений нет.` });
+      }
+      value = v[ka] / v[d];
+    }
+    if (!Number.isFinite(value)) return stop({ error: 'Результат слишком велик для вычисления.' });
+    if (nonneg.includes(m) && value < 0) return stop({ error: `Получается отрицательное значение «${names[m]}», а так не бывает — проверьте знаки введённых чисел.` });
+    return { missing: m, value: value || 0 };
   }
 
   window.CE.register('physics', [
@@ -26,8 +43,14 @@
         { key: 'R', label: 'Сопротивление R', unit: 'Ом', optional: true },
       ],
       compute(v) {
-        const r = solve3(v, 'V', 'I', 'R');
-        if (!r.missing) return { note: r.msg };
+        const r = solve3(v, 'V', 'I', 'R', {
+          names: { V: 'Напряжение', I: 'Сила тока', R: 'Сопротивление' }, nonneg: ['R'],
+          zero: {
+            I: U => U === 0 ? 'При V = 0 и R = 0 ток может быть любым — однозначного ответа нет.' : 'Сопротивление 0 Ом — это короткое замыкание: ток был бы бесконечно большим. В реальной цепи его ограничивает сопротивление проводов и источника.',
+            R: U => U === 0 ? 'При V = 0 и I = 0 сопротивление может быть любым — однозначного ответа нет.' : 'Ток 0 А при ненулевом напряжении — разрыв цепи: сопротивление бесконечно велико.',
+          },
+        });
+        if (!r.missing) return r.res;
         const lbl = { V: ['Напряжение V', 'В'], I: ['Сила тока I', 'А'], R: ['Сопротивление R', 'Ом'] }[r.missing];
         return {
           outputs: [{ label: lbl[0], value: r.value, unit: lbl[1], primary: true }],
@@ -52,8 +75,8 @@
         { key: 'I', label: 'Сила тока I', unit: 'А', optional: true },
       ],
       compute(v) {
-        const r = solve3(v, 'P', 'V', 'I');
-        if (!r.missing) return { note: r.msg };
+        const r = solve3(v, 'P', 'V', 'I', { names: { P: 'Мощность', V: 'Напряжение', I: 'Сила тока' } });
+        if (!r.missing) return r.res;
         const lbl = { P: ['Мощность P', 'Вт'], V: ['Напряжение V', 'В'], I: ['Сила тока I', 'А'] }[r.missing];
         return { outputs: [{ label: lbl[0], value: r.value, unit: lbl[1], primary: true }], formula: 'P = V · I' };
       },
@@ -75,8 +98,8 @@
         { key: 'a', label: 'Ускорение a', unit: 'м/с²', optional: true },
       ],
       compute(v) {
-        const r = solve3(v, 'F', 'm', 'a');
-        if (!r.missing) return { note: r.msg };
+        const r = solve3(v, 'F', 'm', 'a', { names: { F: 'Сила', m: 'Масса', a: 'Ускорение' }, nonneg: ['m'] });
+        if (!r.missing) return r.res;
         const lbl = { F: ['Сила F', 'Н'], m: ['Масса m', 'кг'], a: ['Ускорение a', 'м/с²'] }[r.missing];
         return { outputs: [{ label: lbl[0], value: r.value, unit: lbl[1], primary: true }], formula: 'F = m · a' };
       },
@@ -250,8 +273,8 @@
         { key: 'rho', label: 'Плотность ρ', unit: 'кг/м³', optional: true },
       ],
       compute(v) {
-        const r = solve3(v, 'm', 'rho', 'V');  // m = rho * V
-        if (!r.missing) return { note: r.msg };
+        const r = solve3(v, 'm', 'rho', 'V', { names: { m: 'Масса', rho: 'Плотность', V: 'Объём' }, nonneg: ['m', 'rho', 'V'] });  // m = rho * V
+        if (!r.missing) return r.res;
         const lbl = { m: ['Масса m', 'кг'], rho: ['Плотность ρ', 'кг/м³'], V: ['Объём V', 'м³'] }[r.missing];
         return { outputs: [{ label: lbl[0], value: r.value, unit: lbl[1], primary: true }], formula: 'ρ = m ⁄ V' };
       },
@@ -273,8 +296,8 @@
         { key: 'P', label: 'Давление P', unit: 'Па', optional: true },
       ],
       compute(v) {
-        const r = solve3(v, 'F', 'P', 'A'); // F = P * A
-        if (!r.missing) return { note: r.msg };
+        const r = solve3(v, 'F', 'P', 'A', { names: { F: 'Сила', P: 'Давление', A: 'Площадь' }, nonneg: ['A'] }); // F = P * A
+        if (!r.missing) return r.res;
         const lbl = { F: ['Сила F', 'Н'], P: ['Давление P', 'Па'], A: ['Площадь A', 'м²'] }[r.missing];
         return { outputs: [{ label: lbl[0], value: r.value, unit: lbl[1], primary: true }], formula: 'P = F ⁄ A' };
       },
@@ -296,8 +319,8 @@
         { key: 'lam', label: 'Длина волны λ', unit: 'м', optional: true },
       ],
       compute(v) {
-        const r = solve3(v, 'v', 'f', 'lam'); // v = f * lam
-        if (!r.missing) return { note: r.msg };
+        const r = solve3(v, 'v', 'f', 'lam', { names: { v: 'Скорость волны', f: 'Частота', lam: 'Длина волны' }, nonneg: ['f', 'lam'] }); // v = f * lam
+        if (!r.missing) return r.res;
         const lbl = { v: ['Скорость v', 'м/с'], f: ['Частота f', 'Гц'], lam: ['Длина волны λ', 'м'] }[r.missing];
         return { outputs: [{ label: lbl[0], value: r.value, unit: lbl[1], primary: true }], formula: 'v = f · λ' };
       },
@@ -314,17 +337,28 @@
       desc: '1/f = 1/d₀ + 1/dᵢ.',
       tags: ['оптика', 'линза', 'фокус', 'lens', 'optics'],
       inputs: [
-        { key: 'd0', label: 'Расстояние до предмета d₀', unit: 'м' },
+        { key: 'd0', label: 'Расстояние до предмета d₀', unit: 'м', optional: true },
         { key: 'di', label: 'Расстояние до изображения dᵢ', unit: 'м', optional: true },
         { key: 'f', label: 'Фокусное расстояние f', unit: 'м', optional: true },
       ],
       compute(v) {
         const have = ['d0', 'di', 'f'].filter(k => !Number.isNaN(v[k]));
-        if (have.length < 2) return { note: 'Введите d₀ и одно из {dᵢ, f}.' };
+        if (have.length < 2) return { note: 'Введите любые два из {d₀, dᵢ, f}.' };
+        if (have.some(k => v[k] === 0)) return { error: 'Расстояния d₀, dᵢ и фокус f не могут быть равны 0 — в формуле линзы на них делят.' };
+        const formula = '1⁄f = 1⁄d₀ + 1⁄dᵢ';
+        const kind = (M, di) => M < 0
+          ? 'M&lt;0 — изображение перевёрнутое и ' + (di > 0 ? 'действительное' : 'мнимое') + '.'
+          : 'M&gt;0 — изображение прямое и ' + (di < 0 ? 'мнимое' : 'действительное') + '.';
         if (Number.isNaN(v.f)) {
           const f = 1 / (1 / v.d0 + 1 / v.di);
-          const M = -v.di / v.d0;
-          return { outputs: [{ label: 'Фокусное расстояние f', value: f, unit: 'м', primary: true }, { label: 'Увеличение M', value: M }], formula: '1⁄f = 1⁄d₀ + 1⁄dᵢ' };
+          if (!Number.isFinite(f)) return { error: 'При dᵢ = −d₀ оптическая сила равна нулю: конечного фокусного расстояния нет.' };
+          return { outputs: [{ label: 'Фокусное расстояние f', value: f, unit: 'м', primary: true }, { label: 'Увеличение M', value: -v.di / v.d0 }], formula };
+        }
+        if (Number.isNaN(v.d0)) {
+          const d0 = 1 / (1 / v.f - 1 / v.di);
+          if (!Number.isFinite(d0)) return { error: 'Изображение ровно в фокусе (dᵢ = f): лучи пришли параллельным пучком, предмет находится на бесконечности.' };
+          const M = -v.di / d0;
+          return { outputs: [{ label: 'Расстояние до предмета d₀', value: d0, unit: 'м', primary: true }, { label: 'Увеличение M', value: M }], formula, note: kind(M, v.di) };
         }
         const di = 1 / (1 / v.f - 1 / v.d0);
         // предмет ровно в фокусе (d₀ = f): лучи после линзы идут параллельно, изображения
@@ -333,7 +367,7 @@
           error: 'Предмет стоит ровно в фокусе (d₀ = f): после линзы лучи идут параллельно, изображение уходит на бесконечность и не образуется. Сдвиньте предмет ближе или дальше фокуса.',
         };
         const M = -di / v.d0;
-        return { outputs: [{ label: 'Расстояние до изображения dᵢ', value: di, unit: 'м', primary: true }, { label: 'Увеличение M', value: M }], formula: '1⁄f = 1⁄d₀ + 1⁄dᵢ', note: M < 0 ? 'M&lt;0 — изображение перевёрнутое и действительное.' : 'M&gt;0 — изображение прямое и мнимое.' };
+        return { outputs: [{ label: 'Расстояние до изображения dᵢ', value: di, unit: 'м', primary: true }, { label: 'Увеличение M', value: M }], formula, note: kind(M, di) };
       },
       explain: '<p>Формула тонкой линзы <code>1/f = 1/d₀ + 1/dᵢ</code>. Увеличение <code>M = −dᵢ/d₀</code>. Для собирающей линзы f&gt;0, для рассеивающей f&lt;0.</p>',
       faq: [
