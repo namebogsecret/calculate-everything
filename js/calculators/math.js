@@ -2,33 +2,6 @@
 (function () {
   const F = (x, d) => window.CE.fmt(x, d);
 
-  // sin/cos в «нулевых» точках дают хвост вида 1,2·10⁻¹⁶ — это ноль
-  const trig = (fn, x) => window.CE.snap(fn(x), Math.max(1, Math.abs(x)), 1e-15);
-
-  // Точные производные для фиксированного списка: [f, f′, f″]; null — не существует
-  const DERIV = {
-    'x*x': x => [x * x, 2 * x, 2],
-    'x*x*x': x => [x * x * x, 3 * x * x, 6 * x],
-    'Math.sin(x)': x => [trig(Math.sin, x), trig(Math.cos, x), -trig(Math.sin, x) || 0],
-    'Math.cos(x)': x => [trig(Math.cos, x), -trig(Math.sin, x) || 0, -trig(Math.cos, x) || 0],
-    'Math.exp(x)': x => [Math.exp(x), Math.exp(x), Math.exp(x)],
-    'Math.log(x)': x => x > 0 ? [Math.log(x), 1 / x, -1 / (x * x)] : [null, null, null],
-    '1/x': x => x !== 0 ? [1 / x, -1 / (x * x), 2 / (x * x * x)] : [null, null, null],
-    'Math.sqrt(x)': x => x > 0 ? [Math.sqrt(x), 0.5 / Math.sqrt(x), -0.25 / (x * Math.sqrt(x))]
-      : x === 0 ? [0, null, null] : [null, null, null],
-  };
-
-  // Точные интегралы ∫ₐᵇ = F(b) − F(a), записанные без вычитания близких чисел; a > b даёт знак сам
-  const INTEGRAL = {
-    'x*x': (a, b) => (b - a) * (a * a + a * b + b * b) / 3,
-    'x*x*x': (a, b) => (b - a) * (b + a) * (a * a + b * b) / 4,
-    'Math.sin(x)': (a, b) => 2 * trig(Math.sin, (a + b) / 2) * trig(Math.sin, (b - a) / 2),
-    'Math.cos(x)': (a, b) => 2 * trig(Math.cos, (a + b) / 2) * trig(Math.sin, (b - a) / 2),
-    'Math.exp(x)': (a, b) => (b >= a ? 1 : -1) * Math.exp(Math.max(a, b)) * -Math.expm1(-Math.abs(b - a)),
-    '1/x': (a, b) => Math.abs((b - a) / a) < 0.5 ? Math.log1p((b - a) / a) : Math.log(Math.abs(b)) - Math.log(Math.abs(a)),
-    'Math.sqrt(x)': (a, b) => a === b ? 0 : 2 / 3 * (b - a) / (Math.sqrt(a) + Math.sqrt(b)) * (a + Math.sqrt(a) * Math.sqrt(b) + b),
-  };
-
   window.CE.register('math', [
     {
       id: 'quadratic', title: 'Квадратное уравнение', title_en: 'Quadratic Equation',
@@ -144,7 +117,6 @@
       compute(v) {
         const have = ['a', 'b', 'c'].filter(k => !Number.isNaN(v[k]));
         if (have.length !== 2) return { note: 'Заполните ровно два поля.' };
-        if (have.some(k => v[k] <= 0)) return { error: 'Длины сторон треугольника должны быть больше нуля.' };
         if (Number.isNaN(v.c)) return { outputs: [{ label: 'Гипотенуза c', value: Math.hypot(v.a, v.b), primary: true }], formula: 'c = √(a² + b²)' };
         const known = Number.isNaN(v.a) ? 'a' : 'b', other = known === 'a' ? v.b : v.a;
         if (v.c <= other) return { error: 'Гипотенуза должна быть больше катета.' };
@@ -169,8 +141,6 @@
         { key: 'z', label: 'Сторона c (только Герон)', optional: true },
       ],
       compute(v) {
-        const used = v.mode === 'bh' ? [v.x, v.y] : [v.x, v.y, v.z];
-        if (used.some(x => x < 0)) return { error: 'Длины не могут быть отрицательными.' };
         if (v.mode === 'bh') {
           if (Number.isNaN(v.x) || Number.isNaN(v.y)) return { note: 'Введите основание и высоту.' };
           return { outputs: [{ label: 'Площадь', value: 0.5 * v.x * v.y, primary: true }], formula: 'S = ½ · основание · высота' };
@@ -195,8 +165,7 @@
       tags: ['круг', 'окружность', 'радиус', 'площадь', 'circle', 'radius'],
       inputs: [{ key: 'r', label: 'Радиус r' }],
       compute(v) {
-        if (Number.isNaN(v.r)) return { note: 'Введите радиус r ≥ 0.' };
-        if (v.r < 0) return { error: 'Радиус не может быть отрицательным.' };
+        if (Number.isNaN(v.r) || v.r < 0) return { note: 'Введите радиус r ≥ 0.' };
         return {
           outputs: [
             { label: 'Площадь', value: Math.PI * v.r * v.r, primary: true },
@@ -297,9 +266,7 @@
       inputs: [{ key: 'a', label: 'a' }, { key: 'b', label: 'b' }, { key: 'c', label: 'c' }],
       compute(v) {
         if ([v.a, v.b, v.c].some(Number.isNaN)) return { note: 'Введите a, b, c.' };
-        if (v.b === 0) return { error: 'b = 0: отношение a ⁄ b не определено (деление на ноль).' };
-        if (v.a === 0) return { error: v.c === 0 ? 'При a = 0 и c = 0 подходит любой x ≠ 0 — однозначного ответа нет.' : 'Решений нет: 0 ⁄ b не может равняться c ⁄ x при c ≠ 0.' };
-        if (v.c === 0) return { error: 'Решений нет: c ⁄ x = 0 не бывает ни при каком x, а a ⁄ b ≠ 0.' };
+        if (v.a === 0) return { error: 'a не может быть 0.' };
         return { outputs: [{ label: 'x', value: v.b * v.c / v.a, primary: true }], formula: 'a⁄b = c⁄x → x = b·c ⁄ a' };
       },
       explain: '<p>Из пропорции <code>a/b = c/x</code> неизвестное находится перекрёстным умножением: <code>x = b·c/a</code>.</p>',
@@ -395,7 +362,7 @@
     },
     {
       id: 'derivative-point', title: 'Производная в точке (численно)', title_en: 'Numerical Derivative',
-      desc: 'Значения f′(x₀) и f″(x₀) по точным формулам производных.',
+      desc: 'Значение f′(x₀) методом центральной разности — для любой формулы.',
       tags: ['производная', 'derivative', 'дифференцирование', 'f прайм', 'матан', 'наклон касательной'],
       inputs: [
         { key: 'fx', label: 'f(x)', options: [
@@ -408,24 +375,31 @@
       ],
       compute(v) {
         if (Number.isNaN(v.x0)) return { note: 'Введите точку x₀.' };
-        const table = DERIV[v.fx];
-        if (!table) return { error: 'Не удалось вычислить функцию.' };
-        const [f0, d1, d2] = table(v.x0);
-        const cell = (label, value, digits) => value === null ? { label, text: 'не существует' }
-          : !Number.isFinite(value) ? { label, text: 'слишком велико' } : { label, value, digits };
-        const undef = [f0, d1, d2].includes(null);
+        let f;
+        try { f = new Function('x', 'return (' + v.fx + ');'); f(v.x0); }
+        catch (e) { return { error: 'Не удалось вычислить функцию.' }; }
+        const h = 1e-6;
+        const fp = f(v.x0 + h), fm = f(v.x0 - h), f0 = f(v.x0), eps = Number.EPSILON;
+        const raw1 = (fp - fm) / (2 * h), raw2 = (fp - 2 * f0 + fm) / (h * h);
+        // ответ не больше погрешности самой разности (усечение: h против 2h; округление f) → ноль
+        const err1 = Math.abs((f(v.x0 + 2 * h) - f(v.x0 - 2 * h)) / (4 * h) - raw1);
+        const noise1 = 4 * eps * (Math.abs(fp) + Math.abs(fm)) / (2 * h);
+        // при полюсе или краю области определения оценка погрешности не конечна — тогда не обнуляем
+        const tol1 = Math.max(2 * err1, noise1);
+        const tol2 = 4 * eps * (Math.abs(fp) + 2 * Math.abs(f0) + Math.abs(fm)) / (h * h);
+        const d1 = Number.isFinite(f0) && Number.isFinite(err1) && Number.isFinite(tol1) && Math.abs(raw1) <= tol1 ? 0 : raw1;
+        const d2 = Number.isFinite(tol2) && Math.abs(raw2) <= tol2 ? 0 : raw2;
         return {
           outputs: [
-            Object.assign(cell("f′(x₀)", d1, 5), { primary: true }),
-            cell("f(x₀)", f0, 5),
-            cell("f″(x₀)", d2, 3),
+            { label: "f′(x₀)", value: d1, digits: 5, primary: true },
+            { label: "f(x₀)", value: f(v.x0), digits: 5 },
+            { label: "f″(x₀) (≈)", value: d2, digits: 3 },
           ],
-          formula: 'точные формулы производных f′(x) и f″(x)',
-          note: undef ? 'В этой точке функция или её производная не определена: проверьте область определения (ln x — при x &gt; 0, √x — при x ≥ 0, 1/x — при x ≠ 0).'
-            : 'Значения посчитаны по таблице производных, без численного приближения.',
+          formula: "f′(x₀) ≈ [f(x₀+h) − f(x₀−h)] ⁄ 2h",
+          note: 'Численный метод (центральная разность). Для пошагового <i>символьного</i> дифференцирования — разберём на занятии.',
         };
       },
-explain: '<p>Производная — мгновенная скорость изменения функции, наклон касательной. Калькулятор считает её по точным формулам из таблицы производных. Также даёт f″ — для исследования на выпуклость.</p>',
+      explain: '<p>Производная — мгновенная скорость изменения функции, наклон касательной. Калькулятор берёт её численно: <code>f′(x₀)≈[f(x₀+h)−f(x₀−h)]/2h</code> при малом h. Также даёт f″ — для исследования на выпуклость.</p>',
       faq: [
         { q: 'Что геометрически означает производная в точке?', a: '<p>Это угловой коэффициент касательной к графику в данной точке, то есть тангенс угла наклона. Чем больше <code>f′(x₀)</code>, тем круче график идёт вверх в этой точке.</p>' },
         { q: 'Почему используется центральная разность, а не одна сторона?', a: '<p>Симметричная формула <code>[f(x₀+h)−f(x₀−h)]/2h</code> точнее: ошибки слева и справа частично компенсируют друг друга, поэтому погрешность убывает быстрее, чем у односторонней разности.</p>' },
@@ -491,7 +465,7 @@ explain: '<p>Производная — мгновенная скорость и
     },
     {
       id: 'definite-integral', title: 'Определённый интеграл (численно)', title_en: 'Definite Integral',
-      desc: '∫ₐᵇ f(x)dx через первообразную — площадь под кривой.',
+      desc: '∫ₐᵇ f(x)dx методом Симпсона — площадь под кривой.',
       tags: ['интеграл', 'определённый интеграл', 'integral', 'площадь под графиком', 'симпсон', 'матан'],
       inputs: [
         { key: 'fx', label: 'f(x)', options: [
@@ -505,28 +479,27 @@ explain: '<p>Производная — мгновенная скорость и
       ],
       compute(v) {
         if ([v.a, v.b].some(Number.isNaN)) return { note: 'Введите пределы a и b.' };
-        const table = INTEGRAL[v.fx];
-        if (!table) return { error: 'Не удалось вычислить функцию.' };
-        const lo = Math.min(v.a, v.b), hi = Math.max(v.a, v.b);
-        if (v.fx === '1/x' && lo <= 0 && hi >= 0) {
-          if (lo === hi) return { error: 'Функция 1/x не определена в точке x = 0.' };
-          return { error: 'Интеграл расходится: 1/x неограниченно растёт около x = 0, а отрезок содержит эту точку.' };
-        }
-        if (v.fx === 'Math.sqrt(x)' && lo < 0) return { error: 'Функция √x не определена при x < 0 — оба предела должны быть неотрицательными.' };
-        const val = v.a === v.b ? 0 : table(v.a, v.b);
-        if (!Number.isFinite(val)) return { error: 'Значение интеграла слишком велико для вычисления.' };
+        let f;
+        try { f = new Function('x', 'return (' + v.fx + ');'); f((v.a + v.b) / 2); }
+        catch (e) { return { error: 'Не удалось вычислить функцию.' }; }
+        const n = 1000; const h = (v.b - v.a) / n;
+        let s = f(v.a) + f(v.b);
+        let abs = Math.abs(f(v.a)) + Math.abs(f(v.b));
+        for (let i = 1; i < n; i++) { const t = (i % 2 ? 4 : 2) * f(v.a + i * h); s += t; abs += Math.abs(t); }
+        const val = window.CE.snap(s * h / 3, abs * h / 3);
+        if (!isFinite(val)) return { error: 'Интеграл расходится или функция не определена на отрезке.' };
         return {
-          outputs: [{ label: '∫ₐᵇ f(x)dx', value: val || 0, digits: 6, primary: true }],
-          formula: 'формула Ньютона — Лейбница: F(b) − F(a)',
-          note: 'Значение посчитано через первообразную, без численного приближения.',
+          outputs: [{ label: '∫ₐᵇ f(x)dx', value: val, digits: 6, primary: true }],
+          formula: 'метод Симпсона: (h⁄3)·[f₀ + 4f₁ + 2f₂ + … + fₙ]',
+          note: 'Численный результат (n=1000). Для аналитического взятия первообразной — разберём приёмы на занятии.',
         };
       },
-      explain: '<p>Определённый интеграл — площадь между графиком f(x) и осью x на [a,b]. Калькулятор считает его по формуле Ньютона — Лейбница <code>F(b)−F(a)</code>.</p>',
+      explain: '<p>Определённый интеграл — площадь между графиком f(x) и осью x на [a,b]. Калькулятор считает его методом Симпсона (параболическая аппроксимация) — точно для большинства гладких функций.</p>',
       faq: [
         { q: 'Что геометрически означает определённый интеграл?', a: '<p>Это площадь фигуры между графиком функции и осью x на отрезке [a,b]. Части графика ниже оси входят со знаком минус, поэтому интеграл может быть и отрицательным.</p>' },
         { q: 'Почему метод Симпсона точнее метода прямоугольников?', a: '<p>Прямоугольники приближают функцию ступеньками, а Симпсон — параболами через тройки точек. Парабола повторяет изгиб графика гораздо лучше, поэтому при том же числе разбиений ошибка значительно меньше.</p>' },
-        { q: 'Что значит, что интеграл расходится?', a: '<p>Это значит, что площадь бесконечна или функция не определена на отрезке — например, <code>1/x</code> на интервале, включающем ноль. В таком случае калькулятор вместо числа сообщает, что интеграл расходится.</p>' },
-        { q: 'Что такое формула Ньютона-Лейбница?', a: '<p>Аналитический способ: <code>∫ₐᵇ f(x)dx = F(b)−F(a)</code>, где F — первообразная f. Калькулятор берёт первообразную из таблицы; как находить её вручную, разберём на занятии.</p>' },
+        { q: 'Что значит, что интеграл расходится?', a: '<p>Это значит, что площадь бесконечна или функция не определена на отрезке — например, <code>1/x</code> на интервале, включающем ноль. Численный метод в таком случае даёт бесконечность, и калькулятор сообщает об этом.</p>' },
+        { q: 'Что такое формула Ньютона-Лейбница?', a: '<p>Аналитический способ: <code>∫ₐᵇ f(x)dx = F(b)−F(a)</code>, где F — первообразная f. Этот калькулятор считает численно; нахождение первообразной вручную разберём на занятии.</p>' },
       ],
     },
   ]);
