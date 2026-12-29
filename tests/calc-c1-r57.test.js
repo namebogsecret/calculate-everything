@@ -165,3 +165,40 @@ test('R6 защита: верные входы по-прежнему счита�
   near(out(run('circle', { r: 7 }), /Площадь/), 153.94, 0.005, 'S');
   assert.ok(!run('loan-payment', { P: 1000000, r: 15, years: 20 }).error);
 });
+
+// ---------- repair-раунд ----------
+test('repair: отрицательная масса → error; отрицательная высота допустима', () => {
+  isError(run('kinetic-energy', { m: -2, v: 3 }), 'kinetic m=-2');
+  isError(run('potential-energy', { m: -2, h: 3, g: 9.81 }), 'potential m=-2');
+  near(out(run('potential-energy', { m: 2, h: -3, g: 10 }), /энергия/), -60, 1e-9, 'h<0');
+});
+
+test('repair: snap не съедает малые и большие аргументы', () => {
+  const val = (id, vals, re) => out(run(id, vals), re);
+  near(val('definite-integral', { fx: 'Math.cos(x)', a: 0, b: 1e-15 }, /∫/), 1e-15, 1e-18, '∫cos');
+  near(val('derivative-point', { fx: 'Math.sin(x)', x0: 1e-16 }, F0), 1e-16, 1e-19, 'sin 1e-16');
+  for (const x0 of [1e15, -1e15, 1e18]) near(val('derivative-point', { fx: 'Math.sin(x)', x0 }, F0), Math.sin(x0), 1e-3, `sin ${x0}`);
+  for (const x0 of [Math.PI, -Math.PI, 2 * Math.PI, 1000 * Math.PI]) assert.strictEqual(val('derivative-point', { fx: 'Math.sin(x)', x0 }, F0), 0, `sin ${x0}`);
+  assert.strictEqual(val('derivative-point', { fx: 'Math.cos(x)', x0: Math.PI / 2 }, F0), 0);
+  assert.strictEqual(val('definite-integral', { fx: 'Math.cos(x)', a: 0, b: Math.PI }, /∫/), 0);
+});
+
+test('repair: thin-lens с d₀<0 поясняет мнимый предмет', () => {
+  const r = run('thin-lens', { d0: NaN, di: 0.05, f: 0.1 });
+  assert.ok(out(r, /d₀|предмет/) < 0);
+  assert.match(r.note, /мнимый предмет \(сходящийся пучок\)/);
+  assert.doesNotMatch(run('thin-lens', { d0: NaN, di: 0.15, f: 0.1 }).note, /мнимый предмет/);
+});
+
+test('repair: parseNum принимает U+2013 как минус, списки не ломаются', () => {
+  assert.strictEqual(W.CE.parseNum('–7'), -7);
+  assert.deepStrictEqual([...W.CE.parseList('1, –7; 3,5').values], [1, -7, 3.5]);
+  assert.deepStrictEqual([...W.CE.parseList('–1 000 2').values], [-1000, 2]);
+});
+
+test('repair: тексты не обещают численные методы', () => {
+  const rd = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
+  const files = ['js/calculators/math.js', 'js/calculators/calculators-index.js', 'js/articles/math.js', 'calc/derivative-point.html',
+    'calc/definite-integral.html', 'cat/math.html', 'index.html', 'llms.txt'];
+  for (const f of files) assert.doesNotMatch(rd(f), /численно(?!го)|Numerical|Симпсон|симпсон|центральн(ой|ая|ую) разност/, f);
+});

@@ -230,6 +230,7 @@
       ],
       compute(v) {
         if (Number.isNaN(v.m) || Number.isNaN(v.v)) return { note: 'Введите массу и скорость.' };
+        if (v.m < 0) return { error: 'Масса не может быть отрицательной.' };
         const E = 0.5 * v.m * v.v * v.v;
         return { outputs: [{ label: 'Кинетическая энергия', value: E, unit: 'Дж', primary: true }], formula: 'E = m·v²⁄2', steps: [`E = ½·${F(v.m)}·${F(v.v)}² = ${F(E)} Дж`] };
       },
@@ -252,6 +253,7 @@
       ],
       compute(v) {
         if ([v.m, v.h, v.g].some(Number.isNaN)) return { note: 'Введите массу и высоту.' };
+        if (v.m < 0) return { error: 'Масса не может быть отрицательной.' };
         const E = v.m * v.g * v.h;
         return { outputs: [{ label: 'Потенциальная энергия', value: E, unit: 'Дж', primary: true }], formula: 'E = m·g·h' };
       },
@@ -358,7 +360,7 @@
           const d0 = 1 / (1 / v.f - 1 / v.di);
           if (!Number.isFinite(d0)) return { error: 'Изображение ровно в фокусе (dᵢ = f): лучи пришли параллельным пучком, предмет находится на бесконечности.' };
           const M = -v.di / d0;
-          return { outputs: [{ label: 'Расстояние до предмета d₀', value: d0, unit: 'м', primary: true }, { label: 'Увеличение M', value: M }], formula, note: kind(M, v.di) };
+          return { outputs: [{ label: 'Расстояние до предмета d₀', value: d0, unit: 'м', primary: true }, { label: 'Увеличение M', value: M }], formula, note: (d0 < 0 ? 'd₀&lt;0 — мнимый предмет (сходящийся пучок). ' : '') + kind(M, v.di) };
         }
         const di = 1 / (1 / v.f - 1 / v.d0);
         // предмет ровно в фокусе (d₀ = f): лучи после линзы идут параллельно, изображения
