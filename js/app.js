@@ -67,7 +67,7 @@ window.CE = (function () {
   // Одно число: десятичная запятая или точка, разряды пробелами («1 000», «12 345,6»).
   // Всё остальное — NaN.
   function parseNum(s) {
-    let t = String(s == null ? '' : s).trim().replace(/−/g, '-');
+    let t = String(s == null ? '' : s).trim().replace(/[−–]/g, '-');
     if (/^[+-]?\d{1,3}([ \u00a0\u202f]\d{3})+([.,]\d+)?$/.test(t)) t = t.replace(/[ \u00a0\u202f]/g, '');
     t = t.replace(',', '.');
     return /^[+-]?(\d+(\.\d*)?|\.\d+)(e[+-]?\d+)?$/i.test(t) ? Number(t) : NaN;
@@ -78,7 +78,7 @@ window.CE = (function () {
   function parseList(s) {
     const src = String(s == null ? '' : s)
       .replace(/(\d)[\u00a0\u202f](?=\d{3}(?!\d))/g, '$1')
-      .replace(/(^|[\s;])([+−-]?[1-9]\d{0,2}(?: 000)+)(?=$|[\s;.,])/g, (m, p, n) => p + n.replace(/ /g, ''));
+      .replace(/(^|[\s;])([+−–-]?[1-9]\d{0,2}(?: 000)+)(?=$|[\s;.,])/g, (m, p, n) => p + n.replace(/ /g, ''));
     const values = [], bad = [];
     for (const tok of src.split(/[\s;]+|,(?=\s|;|$)/)) {
       if (!tok) continue;
