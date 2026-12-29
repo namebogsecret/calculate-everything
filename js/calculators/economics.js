@@ -49,9 +49,13 @@
         { key: 'years', label: 'Срок', unit: 'лет', default: 20 },
       ],
       compute(v) {
-        if ([v.P, v.r, v.years].some(Number.isNaN) || v.P <= 0) return { note: 'Введите сумму, ставку и срок.' };
+        if ([v.P, v.r, v.years].some(Number.isNaN)) return { note: 'Введите сумму, ставку и срок.' };
+        if (v.P <= 0) return { error: 'Сумма кредита должна быть больше нуля.' };
+        if (v.r < 0) return { error: 'Ставка по кредиту не может быть отрицательной.' };
         const i = v.r / 100 / 12, N = Math.round(v.years * 12);
+        if (N < 1) return { error: 'Срок кредита должен быть не меньше одного месяца: на 0 лет платёж не рассчитать.' };
         const pay = i === 0 ? v.P / N : v.P * i * Math.pow(1 + i, N) / (Math.pow(1 + i, N) - 1);
+        if (!Number.isFinite(pay * N)) return { error: 'Слишком большие значения ставки, срока или суммы — расчёт переполняется.' };
         const total = pay * N;
         return {
           outputs: [
