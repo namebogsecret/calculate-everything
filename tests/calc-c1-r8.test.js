@@ -197,3 +197,71 @@ test('R8 экранирование: пользовательский текст
   assert.ok(seen > 0, 'ни одно выражение с HTML не дошло до шагов — тест ничего не проверил');
   assert.strictEqual(W.CE.step.esc('<a href="x">&'), '&lt;a href=&quot;x&quot;&gt;&amp;');
 });
+
+// ---------- статистика ----------
+const seq = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join(' ');
+test('R8 описательная статистика: сумма, медиана, отклонения, s и σ', () => {
+  has('descriptive', { data: '4 8 15 16 23 42' }, '4 + 8 + 15 + 16 + 23 + 42 = 108', '108/6 = 18', '(15 + 16)/2 = 15,5', '(4 − 18)²', '= 910', '910/(6 − 1) = 182');
+  has('descriptive', { data: '-3 1 1 2 2' }, '(-3) + 1 + 1 + 2 + 2 = 3', 'число № 3: медиана = 1', '2 − (-3) = 5', '(-3 − 0,6)²', '1; 2');
+  has('descriptive', { data: '7' }, 'x̄ = 7/1 = 7', 'σ = 0');
+  const long = check('descriptive', { data: seq(200, i => i) });
+  assert.match(long, /…/);
+  assert.ok(long.split(')²').length <= 20 && long.length < 2500, 'длинный список не сокращён');
+});
+test('R8 z-оценка, нормальное распределение: обе границы, правый хвост, одна граница', () => {
+  has('z-score', { x: -3, mean: -1, sd: 4 }, 'z = (x − μ)/σ', '(-3 − (-1))/4 = (-2)/4 = -0,5', '30,85 %');
+  none('z-score', { x: 1, mean: 1, sd: 0 });
+  has('normal-prob', { mean: 0, sd: 1, a: -1, b: 1 }, '0,841345 − 0,158655 ≈ 0,6827', '68,27 %');
+  has('normal-prob', { mean: 0, sd: 1, a: 2, b: 1 }, 'Φ(-1) − Φ(-2)', '≈ 0,1359');
+  has('normal-prob', { mean: -5, sd: 2, a: -8 }, 'z = (-8 − (-5))/2 = -1,5', '≈ 0,0668', '≈ 0,9332');
+  has('normal-prob', { mean: 0, sd: 1, b: 0 }, 'Φ(0) ≈ 0,5');
+});
+test('R8 доверительный интервал', () => {
+  has('confidence-interval', { mean: 50, sd: 10, n: 100, conf: 95 }, '= 0,975 → z ≈ 1,96', 'SE = 10/√100 = 1', '50 − 1,959964 ≈ 48,04', '50 + 1,959964 ≈ 51,96');
+  has('confidence-interval', { mean: -5, sd: 2, n: 4, conf: 90 }, 'SE = 2/√4 = 1', '-5 − 1,644854 ≈ -6,6449');
+});
+test('R8 корреляция и регрессия: средние, таблица ≤ 15 строк, подстановка', () => {
+  const d = { x: '1 2 3 4 5', y: '2 4 5 4 6' };
+  has('correlation', d, 'x̄ = (1 + 2 + 3 + 4 + 5)/5 = 3', '= 4,2', 'x−x̄ = -2; y−ȳ = -2,2; (x−x̄)(y−ȳ) = 4,4', '8 / √(10·8,8) ≈ 0,8528');
+  has('linear-regression', { ...d, predict: -6 }, 'a = 8 / 10 = 0,8', 'b = 4,2 − 0,8·3 = 1,8', 'y(-6) = 0,8·(-6) + 1,8 = -3');
+  has('linear-regression', { x: '1 2 3', y: '5 5 5', predict: NaN }, 'R² = 1', 'b = 5 − 0·2 = 5');
+  for (const id of ['correlation', 'linear-regression']) {
+    const t = check(id, { x: seq(60, i => i), y: seq(60, i => 2 * i + (i % 3)), predict: NaN });
+    assert.ok(t.split('<br>').length - 1 <= 15, `${id}: таблица длиннее 15 строк`);
+    none(id, { x: '1 1 1', y: '1 2 3', predict: NaN });
+  }
+});
+test('R8 биномиальная: обычный случай, края p, большие n', () => {
+  has('binomial', { n: 10, k: 3, p: 0.5 }, 'C(10,3) = 10!/(3!·7!) = 120', '120 · 0,125 · 0,007813 ≈ 0,11719', '≈ 0,17188', '≈ 0,94531', '10·0,5 = 5');
+  has('binomial', { n: 5, k: 0, p: 0.3 }, 'P(X ≤ 0) = P(X = 0) = 0,16807');
+  has('binomial', { n: 5, k: 5, p: 1 }, '= 1');
+  has('binomial', { n: 1000, k: 500, p: 0.5 }, '…', '≈ 0,02523');
+  has('binomial', { n: 1000, k: 300, p: 0.05 }, '0,05300 · 0,95700 ≈');
+});
+
+// ---------- приёмка: все 40 ----------
+test('R8 все 40 калькуляторов физики, математики и статистики дают шаги', async () => {
+  const sample = {
+    kinematics: { v0: 2, a: 3, t: 4 }, 'free-fall': { h: 20, g: 9.81 }, 'kinetic-energy': { m: 2, v: 3 },
+    'ohms-law': { V: 12, R: 4 }, 'electric-power': { V: 220, I: 2 }, 'newton-second': { m: 2, a: 3 }, projectile: { v0: 20, ang: 30, g: 9.81 },
+    'potential-energy': { m: 2, h: 3, g: 9.81 }, density: { m: 2, V: 4 }, pressure: { F: 10, A: 2 }, wave: { f: 5, lam: 2 }, 'thin-lens': { d0: 0.3, f: 0.1 },
+    quadratic: { a: 1, b: -3, c: 2 }, percentage: { mode: 'of', a: 20, b: 50 }, pythagorean: { a: 3, b: 4 }, 'triangle-area': { mode: 'bh', x: 3, y: 4 },
+    circle: { r: 3 }, 'gcd-lcm': { a: 12, b: 18 }, logarithm: { x: 100, base: 10 }, combinatorics: { n: 5, r: 2 }, proportion: { a: 1, b: 2, c: 3 },
+    'power-root': { x: 2, n: 3 }, fractions: { a: 1, b: 2, c: 1, d: 3, op: 'add' }, 'linear-equation': { a: 2, b: -6 },
+    'derivative-point': { fx: 'x*x*x', x0: 2 }, 'derivative-symbolic': { x0: NaN }, 'definite-integral': { fx: 'x*x', a: 0, b: 1 },
+    descriptive: { data: '1 2 3' }, 'z-score': { x: 2, mean: 1, sd: 1 }, 'normal-prob': { mean: 0, sd: 1, a: 1 },
+    'confidence-interval': { mean: 5, sd: 1, n: 30, conf: 95 }, correlation: { x: '1 2 3', y: '2 4 5' }, 'linear-regression': { x: '1 2 3', y: '2 4 5', predict: NaN },
+    binomial: { n: 10, k: 3, p: 0.5 },
+  };
+  Object.assign(dom, { in_expr: 'x^2', in_vr: 'x' });
+  const list = W.CALCS.filter(c => ['physics', 'math', 'statistics'].includes(c.cat) && !c.external);
+  assert.strictEqual(list.length, 40);
+  for (const c of list) {
+    // объёмные тела: все поля — положительные размеры
+    const vals = { ...Object.fromEntries(c.fields.map(f => [f.k, sample[c.id] ? NaN : 2])), ...sample[c.id] };
+    let r = c.compute(vals);
+    if (typeof r.then === 'function') r = W.CEnorm(await r);
+    assert.ok(Array.isArray(r.steps) && r.steps.filter(Boolean).length > 0, `${c.id}: нет шагов — ${JSON.stringify(r)}`);
+    assert.ok(r.formula, `${c.id}: нет формулы`);
+  }
+});

@@ -29,6 +29,22 @@
     q = Math.sqrt(-2 * Math.log(1 - p)); return -(((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) / ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1);
   }
 
+  // Таблица отклонений для корреляции и МНК: не больше 15 строк
+  function devTable(X, Y, mx, my) {
+    const { n, m } = window.CE.step;
+    const row = i => {
+      const dx = X[i] - mx, dy = Y[i] - my;
+      return `x = ${n(X[i])}; y = ${n(Y[i])}: x−x̄ = ${m(dx)}; y−ȳ = ${m(dy)}; (x−x̄)(y−ȳ) = ${m(dx * dy)}`;
+    };
+    const rows = X.map((_, i) => i);
+    const show = rows.length > 15 ? [...rows.slice(0, 13).map(row), '…', row(rows.length - 1)] : rows.map(row);
+    return show.join('<br>');
+  }
+  const mean = (s, A, val) => { // «x̄ = (1 + 2 + …)/5 = 3»
+    const { p, cut, eqm } = window.CE.step;
+    return `${s} = (${cut(A.map(p), ' + ')})/${A.length} ${eqm(val)}`;
+  };
+
   window.CE.register('statistics', [
     {
       id: 'descriptive', title: 'Описательная статистика', title_en: 'Descriptive Statistics',
@@ -46,24 +62,44 @@
         for (const k in freq) if (freq[k] === mx) mode.push(parseFloat(k));
         const ss = a.reduce((s, x) => s + (x - mean) ** 2, 0);
         const varP = ss / n, varS = n > 1 ? ss / (n - 1) : NaN;
+        const outputs = [
+          { label: 'Количество n', value: n },
+          { label: 'Сумма', value: sum },
+          { label: 'Среднее (mean)', value: mean, primary: true },
+          { label: 'Медиана', value: median, primary: true },
+          { label: 'Мода', text: mx > 1 ? mode.join(', ') : 'нет (все уникальны)' },
+          { label: 'Минимум / Максимум', text: `${F(sorted[0])} / ${F(sorted[n - 1])}` },
+          { label: 'Размах', value: sorted[n - 1] - sorted[0] },
+          // при n = 1 выборочная дисперсия не определена (делитель n−1 = 0): показываем
+          // причину текстом, а не «NaN» (единственное число — законный ввод)
+          n > 1 ? { label: 'Дисперсия (выборочная s²)', value: varS }
+                : { label: 'Дисперсия (выборочная s²)', text: '— нужно минимум 2 значения' },
+          n > 1 ? { label: 'СКО выборочное (s)', value: Math.sqrt(varS), primary: true }
+                : { label: 'СКО выборочное (s)', text: '— нужно минимум 2 значения' },
+          { label: 'СКО генеральное (σ)', value: Math.sqrt(varP) },
+        ];
+        const { n: num, p, pm, eq, eqm, cut, done } = window.CE.step;
+        const mid = n % 2 ? `n нечётное — берём число № ${(n + 1) / 2}: медиана ${eq(median)}`
+          : `n чётное — среднее чисел № ${n / 2} и № ${n / 2 + 1}: медиана = (${p(sorted[n / 2 - 1])} + ${p(sorted[n / 2])})/2 ${eq(median)}`;
+        // длинный ряд: показываем окрестность середины, а не только начало
+        const half = Math.floor((n - 1) / 2);
+        const order = n <= 15 ? sorted.map(num).join('; ')
+          : [num(sorted[0]), '…', ...sorted.slice(half - 1, half + 3).map(num), '…', num(sorted[n - 1])].join('; ');
         return {
-          outputs: [
-            { label: 'Количество n', value: n },
-            { label: 'Сумма', value: sum },
-            { label: 'Среднее (mean)', value: mean, primary: true },
-            { label: 'Медиана', value: median, primary: true },
-            { label: 'Мода', text: mx > 1 ? mode.join(', ') : 'нет (все уникальны)' },
-            { label: 'Минимум / Максимум', text: `${F(sorted[0])} / ${F(sorted[n - 1])}` },
-            { label: 'Размах', value: sorted[n - 1] - sorted[0] },
-            // при n = 1 выборочная дисперсия не определена (делитель n−1 = 0): показываем
-            // причину текстом, а не «NaN» (единственное число — законный ввод)
-            n > 1 ? { label: 'Дисперсия (выборочная s²)', value: varS }
-                  : { label: 'Дисперсия (выборочная s²)', text: '— нужно минимум 2 значения' },
-            n > 1 ? { label: 'СКО выборочное (s)', value: Math.sqrt(varS), primary: true }
-                  : { label: 'СКО выборочное (s)', text: '— нужно минимум 2 значения' },
-            { label: 'СКО генеральное (σ)', value: Math.sqrt(varP) },
-          ],
+          outputs,
           formula: 'mean = Σx⁄n,&nbsp; s² = Σ(x−mean)² ⁄ (n−1)',
+          steps: done([
+            `Дано: ${cut(a.map(num), '; ', 15)}. Всего чисел n = ${n}`,
+            'Формулы: x̄ = Σx/n; s² = Σ(x − x̄)²/(n − 1); s = √s²; σ = √(Σ(x − x̄)²/n)',
+            `Сумма: Σx ${n > 1 ? `= ${cut(a.map(p), ' + ')} ` : ''}${eq(sum)}`,
+            `Среднее: x̄ = ${pm(sum)}/${n} ${eq(mean)}`,
+            `По возрастанию: ${order}. ${mid}`,
+            mx > 1 ? `Мода — самое частое значение (встречается ${mx} раз${mx % 10 > 1 && mx % 10 < 5 && (mx % 100 < 10 || mx % 100 > 20) ? 'а' : ''}): ${cut(mode.map(num), '; ')}` : 'Мода: все значения встречаются по одному разу — моды нет',
+            `Размах: ${p(sorted[n - 1])} − ${p(sorted[0])} ${eq(outputs[6].value)}`,
+            `Квадраты отклонений: Σ(x − x̄)² = ${cut(a.map(x => `(${num(x)} − ${pm(mean)})²`), ' + ', 15)} ${eqm(ss)}`,
+            n > 1 && `s² = ${pm(ss)}/(${n} − 1) ${eq(varS)}; s = √s² ${eq(Math.sqrt(varS))}`,
+            `σ = √(${pm(ss)}/${n}) ${eq(Math.sqrt(varP))}`,
+          ].filter(Boolean), ['x̄', outputs[2]], ['медиана', outputs[3]], n > 1 ? ['s', outputs[8]] : ['σ', outputs[9]]),
         };
       },
       explain: '<p>Базовые меры: среднее (центр), медиана (устойчива к выбросам), мода (самое частое), дисперсия и стандартное отклонение (разброс). Выборочная дисперсия делит на <code>n−1</code> (поправка Бесселя), генеральная — на <code>n</code>. Ввод: числа разделяйте пробелом, «;» или новой строкой; запятая внутри числа — десятичная (1,5), разряды «000» можно отделять пробелом (1 000).</p>',
@@ -83,7 +119,15 @@
         if ([v.x, v.mean, v.sd].some(Number.isNaN) || v.sd <= 0) return { note: 'Введите x, μ и σ>0.' };
         const z = (v.x - v.mean) / v.sd;
         const pct = normCdf(z) * 100;
-        return { outputs: [{ label: 'Z-оценка', value: z, primary: true }, { label: 'Перцентиль (доля ниже x)', value: pct, unit: '%', digits: 2 }], formula: 'z = (x − μ) ⁄ σ', note: `Значение лежит выше ${F(pct, 1)}% наблюдений нормального распределения.` };
+        const outputs = [{ label: 'Z-оценка', value: z, primary: true }, { label: 'Перцентиль (доля ниже x)', value: pct, unit: '%', digits: 2 }];
+        const { n, p, pm, eq, done } = window.CE.step, d = window.CE.snap(v.x - v.mean, v.x);
+        const steps = done([
+          `Дано: x = ${n(v.x)}, μ = ${n(v.mean)}, σ = ${n(v.sd)}. Найти: z`,
+          'Формула (искомая z уже выражена): z = (x − μ)/σ',
+          `Подставим: z = (${n(v.x)} − ${p(v.mean)})/${p(v.sd)} = ${pm(d)}/${p(v.sd)} ${eq(z)}`,
+          `Перцентиль: Φ(z)·100% = Φ(${pm(z).replace(/^\((.*)\)$/, '$1')})·100% ${eq(pct, 2)} %`,
+        ], ['z', outputs[0]], ['перцентиль', outputs[1]]);
+        return { outputs, steps, formula: 'z = (x − μ) ⁄ σ', note: `Значение лежит выше ${F(pct, 1)}% наблюдений нормального распределения.` };
       },
       explain: '<p>Z-оценка показывает, на сколько стандартных отклонений значение отклоняется от среднего. Через нормальное распределение переводится в перцентиль. z=0 — ровно среднее, z=±1.96 — границы 95%.</p>',
       faq: [
@@ -108,15 +152,35 @@
         const haveA = !Number.isNaN(v.a), haveB = !Number.isNaN(v.b);
         if (!haveA && !haveB) return { note: 'Введите границу a (и при желании b для интервала).' };
         const z = x => (x - v.mean) / v.sd;
+        const { n, p, pm, eq, eqm, done } = window.CE.step;
+        const zRow = (s, x) => `${s} = (${n(x)} − ${p(v.mean)})/${p(v.sd)} ${eqm(z(x))}`;
+        const phi = x => `Φ(${window.CE.step.m(x)})`;
+        const dist = `μ = ${n(v.mean)}, σ = ${n(v.sd)}`;
         if (haveA && haveB) {
           const lo = Math.min(v.a, v.b), hi = Math.max(v.a, v.b);
           // в правом хвосте вычитаем «хвосты», а не числа около единицы
-          const p = z(lo) > 0 ? normCdf(-z(lo)) - normCdf(-z(hi)) : normCdf(z(hi)) - normCdf(z(lo));
-          return { outputs: [{ label: `P(${F(lo)} < X < ${F(hi)})`, value: p, digits: 4, primary: true }, { label: 'в процентах', value: p * 100, unit: '%', digits: 2 }], formula: 'P = Φ((b−μ)⁄σ) − Φ((a−μ)⁄σ)' };
+          const pr = z(lo) > 0 ? normCdf(-z(lo)) - normCdf(-z(hi)) : normCdf(z(hi)) - normCdf(z(lo));
+          const outputs = [{ label: `P(${F(lo)} < X < ${F(hi)})`, value: pr, digits: 4, primary: true }, { label: 'в процентах', value: pr * 100, unit: '%', digits: 2 }];
+          const tail = z(lo) > 0, [u, w] = tail ? [-z(lo), -z(hi)] : [z(hi), z(lo)];
+          return { outputs, formula: 'P = Φ((b−μ)⁄σ) − Φ((a−μ)⁄σ)', steps: done([
+            `Дано: ${dist}, a = ${n(lo)}, b = ${n(hi)}. Найти: P(a &lt; X &lt; b)`,
+            'Формула: P(a &lt; X &lt; b) = Φ(z₂) − Φ(z₁), где z₁ = (a − μ)/σ, z₂ = (b − μ)/σ',
+            zRow('z₁', lo), zRow('z₂', hi),
+            ...(tail ? ['Обе границы правее среднего, поэтому считаем через хвосты: Φ(z₂) − Φ(z₁) = Φ(−z₁) − Φ(−z₂)'] : []),
+            `Подставим: P = ${phi(u)} − ${phi(w)} = ${pm(normCdf(u))} − ${pm(normCdf(w))} ${eq(pr, 4)}`,
+            `В процентах: P ${eq(pr * 100, 2)} %`,
+          ], [`P(${n(lo)} &lt; X &lt; ${n(hi)})`, outputs[0]], ['в процентах', outputs[1]]) };
         }
         const x = haveA ? v.a : v.b; // задана одна граница — любая из двух
         const pLess = normCdf(z(x));
-        return { outputs: [{ label: `P(X < ${F(x)})`, value: pLess, digits: 4, primary: true }, { label: `P(X > ${F(x)})`, value: normCdf(-z(x)), digits: 4, primary: true }], formula: 'P(X<x) = Φ((x−μ)⁄σ)' };
+        const outputs = [{ label: `P(X < ${F(x)})`, value: pLess, digits: 4, primary: true }, { label: `P(X > ${F(x)})`, value: normCdf(-z(x)), digits: 4, primary: true }];
+        return { outputs, formula: 'P(X<x) = Φ((x−μ)⁄σ)', steps: done([
+          `Дано: ${dist}, граница x = ${n(x)}. Найти: P(X &lt; x) и P(X &gt; x)`,
+          'Формулы: z = (x − μ)/σ; P(X &lt; x) = Φ(z); P(X &gt; x) = 1 − Φ(z) = Φ(−z)',
+          zRow('z', x),
+          `P(X &lt; ${n(x)}) = ${phi(z(x))} ${eq(pLess, 4)}`,
+          `P(X &gt; ${n(x)}) = ${phi(-z(x) || 0)} ${eq(outputs[1].value, 4)}`,
+        ], [`P(X &lt; ${n(x)})`, outputs[0]], [`P(X &gt; ${n(x)})`, outputs[1]]) };
       },
       explain: '<p>Φ — функция распределения стандартной нормали. Вероятность попадания в интервал — разность значений Φ на границах. Используется приближение erfc (относительная погрешность порядка 1e−7, хвосты распределения тоже точны).</p>',
       faq: [
@@ -141,14 +205,25 @@
         if (v.conf <= 0 || v.conf >= 100) return { error: 'Уровень доверия между 0 и 100.' };
         const z = normInv(1 - (1 - v.conf / 100) / 2);
         const se = v.sd / Math.sqrt(v.n), moe = z * se;
+        const outputs = [
+          { label: 'z-критическое', value: z, digits: 4 },
+          { label: 'Стандартная ошибка SE', value: se, digits: 4 },
+          { label: 'Погрешность (± MOE)', value: moe, digits: 4, primary: true },
+          { label: 'Нижняя граница', value: v.mean - moe, digits: 4, primary: true },
+          { label: 'Верхняя граница', value: v.mean + moe, digits: 4, primary: true },
+        ];
+        const { n, p, pm, eq, eqm, done } = window.CE.step;
         return {
-          outputs: [
-            { label: 'z-критическое', value: z, digits: 4 },
-            { label: 'Стандартная ошибка SE', value: se, digits: 4 },
-            { label: 'Погрешность (± MOE)', value: moe, digits: 4, primary: true },
-            { label: 'Нижняя граница', value: v.mean - moe, digits: 4, primary: true },
-            { label: 'Верхняя граница', value: v.mean + moe, digits: 4, primary: true },
-          ],
+          outputs,
+          steps: done([
+            `Дано: x̄ = ${n(v.mean)}, σ = ${n(v.sd)}, n = ${n(v.n)}, доверие ${n(v.conf)}%. Найти: доверительный интервал`,
+            'Формула: x̄ ± z·SE, где SE = σ/√n',
+            `Критическое z: Φ(z) = 1 − (1 − ${window.CE.step.m(v.conf / 100)})/2 ${eqm(1 - (1 - v.conf / 100) / 2)} → z ${eq(z, 4)}`,
+            `SE = ${p(v.sd)}/√${p(v.n)} ${eq(se, 4)}`,
+            `Погрешность: MOE = z·SE = ${pm(z)} · ${pm(se)} ${eq(moe, 4)}`,
+            `Нижняя граница: ${n(v.mean)} − ${pm(moe)} ${eq(v.mean - moe, 4)}`,
+            `Верхняя граница: ${n(v.mean)} + ${pm(moe)} ${eq(v.mean + moe, 4)}`,
+          ], ['MOE', outputs[2]], ['нижняя граница', outputs[3]], ['верхняя граница', outputs[4]]),
           formula: 'CI = mean ± z · σ⁄√n',
           note: `Интервал [${F(v.mean - moe, 3)}; ${F(v.mean + moe, 3)}]. Если повторять выборку много раз, около ${F(v.conf)}% таких интервалов накроют истинное среднее.` + (v.n < 30 ? ' При n < 30 и σ, оценённом по выборке (s), точнее t-интервал Стьюдента — он шире (например, при n = 25 и 95%: t ≈ 2,064 вместо z ≈ 1,960).' : ''),
         };
@@ -180,7 +255,18 @@
         if (sxx === 0 || syy === 0) return { error: 'Один из рядов постоянный — корреляция не определена.' };
         const r0 = sxy / Math.sqrt(sxx * syy), r = Math.abs(r0) < 1e-12 ? 0 : r0;
         let strength = Math.abs(r) > 0.7 ? 'сильная' : Math.abs(r) > 0.4 ? 'умеренная' : Math.abs(r) > 0.2 ? 'слабая' : 'очень слабая/нет';
-        return { outputs: [{ label: 'Коэффициент r', value: r, digits: 4, primary: true }, { label: 'r² (доля объяснённой дисперсии)', value: r * r, digits: 4 }], formula: 'r = Σ(x−x̄)(y−ȳ) ⁄ √(Σ(x−x̄)²·Σ(y−ȳ)²)', note: `Связь ${(r >= 0 ? 'положительная' : 'отрицательная')}, ${strength} (|r|=${F(Math.abs(r), 2)}).` };
+        const outputs = [{ label: 'Коэффициент r', value: r, digits: 4, primary: true }, { label: 'r² (доля объяснённой дисперсии)', value: r * r, digits: 4 }];
+        const { n: num, pm, eq, eqm, cut, done } = window.CE.step;
+        const steps = done([
+          `Дано: ряд X: ${cut(X.map(num), '; ', 15)}. Ряд Y: ${cut(Y.map(num), '; ', 15)}. Пар n = ${n}. Найти: r`,
+          'Формула: r = Σ(x − x̄)(y − ȳ) / √(Σ(x − x̄)²·Σ(y − ȳ)²)',
+          `Средние: ${mean('x̄', X, mx)}; ${mean('ȳ', Y, my)}`,
+          `Отклонения:<br>${devTable(X, Y, mx, my)}`,
+          `Суммы: Σ(x − x̄)(y − ȳ) ${eqm(sxy)}; Σ(x − x̄)² ${eqm(sxx)}; Σ(y − ȳ)² ${eqm(syy)}`,
+          `Подставим: r = ${pm(sxy)} / √(${pm(sxx)}·${pm(syy)}) ${eq(r, 4)}`,
+          `r² ${eq(r * r, 4)}`,
+        ], ['r', outputs[0]]);
+        return { outputs, steps, formula: 'r = Σ(x−x̄)(y−ȳ) ⁄ √(Σ(x−x̄)²·Σ(y−ȳ)²)', note: `Связь ${(r >= 0 ? 'положительная' : 'отрицательная')}, ${strength} (|r|=${F(Math.abs(r), 2)}).` };
       },
       explain: '<p>Коэффициент Пирсона <code>r ∈ [−1, 1]</code> измеряет линейную связь. r²— доля дисперсии Y, объяснённая X. Корреляция ≠ причинность. Ввод: числа разделяйте пробелом, «;» или новой строкой; запятая внутри числа — десятичная (1,5), разряды «000» можно отделять пробелом (1 000).</p>',
       faq: [
@@ -213,7 +299,19 @@
         const b = Math.abs(b0) <= 1e-12 * Math.max(Math.abs(my), Math.abs(a * mx)) ? 0 : b0, r2 = syy ? (sxy * sxy) / (sxx * syy) : 1;
         const out = [{ label: 'Наклон a', value: a, digits: 4, primary: true }, { label: 'Свободный член b', value: b, digits: 4, primary: true }, { label: 'R²', value: r2, digits: 4 }];
         if (!Number.isNaN(v.predict)) out.push({ label: `Прогноз y(${F(v.predict)})`, value: window.CE.snap(a * v.predict + b, Math.abs(a * v.predict) + Math.abs(b)), digits: 4, primary: true });
-        return { outputs: out, formula: 'y = a·x + b,&nbsp; a = Σ(x−x̄)(y−ȳ)⁄Σ(x−x̄)²', note: `Уравнение: <b>y = ${F(a, 4)}·x ${b >= 0 ? '+' : '−'} ${F(Math.abs(b), 4)}</b>` };
+        const { n: num, p, pm, eq, eqm, cut, done } = window.CE.step, hasX = !Number.isNaN(v.predict);
+        const steps = done([
+          `Дано: ряд X: ${cut(X.map(num), '; ', 15)}. Ряд Y: ${cut(Y.map(num), '; ', 15)}. Пар n = ${n}. Найти: прямую y = a·x + b`,
+          'Формулы: a = Σ(x − x̄)(y − ȳ) / Σ(x − x̄)²; b = ȳ − a·x̄',
+          `Средние: ${mean('x̄', X, mx)}; ${mean('ȳ', Y, my)}`,
+          `Отклонения:<br>${devTable(X, Y, mx, my)}`,
+          `Суммы: Σ(x − x̄)(y − ȳ) ${eqm(sxy)}; Σ(x − x̄)² ${eqm(sxx)}; Σ(y − ȳ)² ${eqm(syy)}`,
+          `Наклон: a = ${pm(sxy)} / ${pm(sxx)} ${eq(a, 4)}`,
+          `Свободный член: b = ${window.CE.step.m(my)} − ${pm(a)}·${pm(mx)} ${eq(b, 4)}`,
+          syy ? `R² = (Σ(x − x̄)(y − ȳ))² / (Σ(x − x̄)²·Σ(y − ȳ)²) = ${pm(sxy)}² / (${pm(sxx)}·${pm(syy)}) ${eq(r2, 4)}` : 'Все y одинаковы — прямая проходит через точки точно, R² = 1',
+          hasX && `Прогноз: y(${num(v.predict)}) = ${pm(a)}·${p(v.predict)} + ${pm(b)} ${eq(out[3].value, 4)}`,
+        ].filter(Boolean), ['a', out[0]], ['b', out[1]], ...(hasX ? [[`y(${num(v.predict)})`, out[3]]] : []));
+        return { outputs: out, steps, formula: 'y = a·x + b,&nbsp; a = Σ(x−x̄)(y−ȳ)⁄Σ(x−x̄)²', note: `Уравнение: <b>y = ${F(a, 4)}·x ${b >= 0 ? '+' : '−'} ${F(Math.abs(b), 4)}</b>` };
       },
       explain: '<p>Метод наименьших квадратов подбирает прямую, минимизирующую сумму квадратов отклонений. <code>R²</code> — качество подгонки (1 = идеально). Можно сразу спрогнозировать y для нового x. Ввод: числа разделяйте пробелом, «;» или новой строкой; запятая внутри числа — десятичная (1,5), разряды «000» можно отделять пробелом (1 000).</p>',
       faq: [
@@ -243,7 +341,26 @@
         const pmf = j => Math.exp(logFact(n) - logFact(j) - logFact(n - j) + j * Math.log(v.p || 1e-300) + (n - j) * Math.log(1 - v.p || 1e-300));
         const exact = pmf(k);
         let cumLe = 0; for (let j = 0; j <= k; j++) cumLe += pmf(j);
-        return { outputs: [{ label: `P(X = ${k})`, value: exact, digits: 5, primary: true }, { label: `P(X ≤ ${k})`, value: cumLe, digits: 5 }, { label: `P(X ≥ ${k})`, value: 1 - cumLe + exact, digits: 5 }, { label: 'Мат. ожидание E[X]', value: n * v.p, digits: 3 }], formula: 'P(X=k) = C(n,k)·pᵏ·(1−p)ⁿ⁻ᵏ' };
+        const outputs = [{ label: `P(X = ${k})`, value: exact, digits: 5, primary: true }, { label: `P(X ≤ ${k})`, value: cumLe, digits: 5 }, { label: `P(X ≥ ${k})`, value: 1 - cumLe + exact, digits: 5 }, { label: 'Мат. ожидание E[X]', value: n * v.p, digits: 3 }];
+        const { n: num, p, pm, eq, eqm, cut, done } = window.CE.step;
+        let C = BigInt(1);                           // C(n,k) точно, без переполнения
+        for (let i = 1; i <= k; i++) C = C * BigInt(n - k + i) / BigInt(i);
+        const sum = cut(Array.from({ length: k + 1 }, (_, j) => pm(pmf(j))), ' + ', 10);
+        const pq = [v.p ** k, (1 - v.p) ** (n - k)];
+        const sure = v.p === 0 || v.p === 1;         // исход предрешён, складывать нечего
+        const tiny = pq.includes(0) && exact > 0;    // степень меньше наименьшего double: оставляем её степенью
+        const pows = [`${p(v.p)}<sup>${k}</sup>`, `${pm(1 - v.p)}<sup>${n - k}</sup>`];
+        const steps = sure && tiny ? undefined : done([
+          `Дано: n = ${n}, k = ${k}, p = ${num(v.p)}. Найти: P(X = ${k})`,
+          'Формула: P(X = k) = C(n,k)·pᵏ·(1 − p)ⁿ⁻ᵏ, где C(n,k) = n!/(k!·(n − k)!)',
+          `C(${n},${k}) = ${n}!/(${k}!·${n - k}!) ${eqm(Number(C))}`,
+          !tiny && `pᵏ = ${pows[0]} ${eqm(pq[0])}; (1 − p)ⁿ⁻ᵏ = ${pows[1]} ${eqm(pq[1])}`,
+          `Подставим: P(X = ${k}) = ${pm(Number(C))} · ${tiny ? pows.join(' · ') : pq.map(pm).join(' · ')} ${eq(exact, 5)}`,
+          !sure && (k > 0 ? `P(X ≤ ${k}) = P(0) + … + P(${k}) = ${sum} ${eq(cumLe, 5)}` : `P(X ≤ 0) = P(X = 0) ${eq(cumLe, 5)}`),
+          !sure && outputs[2].value > 1e-12 && `P(X ≥ ${k}) = 1 − P(X ≤ ${k}) + P(X = ${k}) = 1 − ${pm(cumLe)} + ${pm(exact)} ${eq(outputs[2].value, 5)}`,
+          `E[X] = n·p = ${n}·${p(v.p)} ${eq(n * v.p, 3)}`,
+        ].filter(Boolean), [`P(X = ${k})`, outputs[0]]);
+        return { outputs, steps, formula: 'P(X=k) = C(n,k)·pᵏ·(1−p)ⁿ⁻ᵏ' };
       },
       explain: '<p>Биномиальное распределение: вероятность получить ровно <code>k</code> успехов в <code>n</code> независимых испытаниях с вероятностью успеха <code>p</code>. Среднее <code>E[X]=np</code>.</p>',
       faq: [
