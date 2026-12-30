@@ -33,6 +33,28 @@
     'Math.sqrt(x)': (a, b) => a === b ? 0 : 2 / 3 * (b - a) / (Math.sqrt(a) + Math.sqrt(b)) * (a + Math.sqrt(a) * Math.sqrt(b) + b),
   };
 
+  // Решение по шагам для списков функций: a — x₀ в скобках, sq — x₀ как основание степени
+  const DERIV_STEPS = {
+    'x*x': ['x²', '2x', '2', a => [`${a}²`, `2·${a}`, '2']],
+    'x*x*x': ['x³', '3x²', '6x', a => [`${a}³`, `3·${a}²`, `6·${a}`]],
+    'Math.sin(x)': ['sin x', 'cos x', '−sin x', a => [`sin ${a}`, `cos ${a}`, `−sin ${a}`]],
+    'Math.cos(x)': ['cos x', '−sin x', '−cos x', a => [`cos ${a}`, `−sin ${a}`, `−cos ${a}`]],
+    'Math.exp(x)': ['eˣ', 'eˣ', 'eˣ', a => [`e^${a}`, `e^${a}`, `e^${a}`]],
+    'Math.log(x)': ['ln x', '1/x', '−1/x²', a => [`ln ${a}`, `1/${a}`, `−1/${a}²`]],
+    '1/x': ['1/x', '−1/x²', '2/x³', a => [`1/${a}`, `−1/${a}²`, `2/${a}³`]],
+    'Math.sqrt(x)': ['√x', '1/(2√x)', '−1/(4x√x)', a => [`√${a}`, `1/(2·√${a})`, `−1/(4·${a}·√${a})`]],
+  };
+  // [f(x), первообразная F(x), F(x) с подставленным числом, значение F(x)]
+  const INTEGRAL_STEPS = {
+    'x*x': ['x²', 'x³/3', a => `${a}³/3`, x => x * x * x / 3],
+    'x*x*x': ['x³', 'x⁴/4', a => `${a}⁴/4`, x => x * x * x * x / 4],
+    'Math.sin(x)': ['sin x', '−cos x', a => `−cos ${a}`, x => -trig(Math.cos, x)],
+    'Math.cos(x)': ['cos x', 'sin x', a => `sin ${a}`, x => trig(Math.sin, x)],
+    'Math.exp(x)': ['eˣ', 'eˣ', a => `e^${a}`, x => Math.exp(x)],
+    '1/x': ['1/x', 'ln|x|', a => `ln|${a.replace(/^\((.*)\)$/, '$1')}|`, x => Math.log(Math.abs(x))],
+    'Math.sqrt(x)': ['√x', '2x√x/3', a => `2·${a}·√${a}/3`, x => 2 * x * Math.sqrt(x) / 3],
+  };
+
   window.CE.register('math', [
     {
       id: 'quadratic', title: 'Квадратное уравнение', title_en: 'Quadratic Equation',
@@ -47,7 +69,16 @@
         if ([v.a, v.b, v.c].some(Number.isNaN)) return { note: 'Введите коэффициенты a, b, c.' };
         if (v.a === 0) {
           if (v.b === 0) return { note: 'a=0 и b=0 — не уравнение.' };
-          return { outputs: [{ label: 'Линейное: x', value: -v.c / v.b, primary: true }], formula: 'bx + c = 0 → x = −c⁄b' };
+          const outputs = [{ label: 'Линейное: x', value: -v.c / v.b, primary: true }];
+          const { n, p, eq, done } = window.CE.step;
+          return {
+            outputs, formula: 'bx + c = 0 → x = −c⁄b',
+            steps: done([
+              `Дано: a = 0, b = ${n(v.b)}, c = ${n(v.c)}. При a = 0 уравнение линейное: bx + c = 0`,
+              'Выразим искомую величину: bx = −c → x = −c/b',
+              `Подставим: x = −${p(v.c)} / ${p(v.b)} ${eq(outputs[0].value)}`,
+            ], ['x', outputs[0]]),
+          };
         }
         // коэффициенты → целые с общим масштабом: D считается точно, D = 0 без «хвостов»
         const dec = [v.a, v.b, v.c].map(window.CE.toDecimal);
@@ -75,28 +106,52 @@
         };
         const s = sqrtInt(abs(Di));
         let note;
+        const { n, p, m, pm, eq, eqm, done } = window.CE.step;
+        const bb = p(v.b), a2 = `(2·${p(v.a)})`;
+        // b² − 4ac числами — только когда оба показаны без округления
+        const mid = [eqm(v.b * v.b), eqm(4 * v.a * v.c)].every(t => t[0] === '=') ? ` = ${m(v.b * v.b)} − ${pm(4 * v.a * v.c)}` : '';
+        const steps = [
+          `Дано: a = ${n(v.a)}, b = ${n(v.b)}, c = ${n(v.c)}`,
+          'Формулы: D = b² − 4ac; x = (−b ± √D) / (2a)',
+          `D = ${bb}² − 4·${p(v.a)}·${p(v.c)}${mid} ${eq(D)}`,
+        ];
+        const frac = r => r.text && r.text.length <= 24 ? ` = ${r.text}` : ''; // точная дробь рядом с десятичной
         if (Di === BigInt(0)) {
           const x = ratio(-B, BigInt(2) * A);
           out.push({ label: 'x (двойной)', value: x.value, primary: true });
           note = exact([x]);
+          steps.push('D = 0 — корень один (двойной): x = −b / (2a)', `x = −${bb} / ${a2}${frac(x)} ${eq(x.value)}`);
         } else if (Di > 0) {
-          let x1, x2;
+          let x1, x2, f1 = '', f2 = '', root;
           if (s * s === Di) {
             const r1 = ratio(-B + s, BigInt(2) * A), r2 = ratio(-B - s, BigInt(2) * A);
             x1 = r1.value; x2 = r2.value; note = exact([r1, r2]);
+            f1 = frac(r1); f2 = frac(r2); root = p(Number(s + 'e-' + k));
+            steps.push(`D &gt; 0 — корней два; √D ${eqm(Number(s + 'e-' + k))}`);
           } else {                                   // без вычитания близких чисел
-            const root = Math.sqrt(D);
-            if (v.b >= 0) { x2 = (-v.b - root) / (2 * v.a); x1 = 2 * v.c / (-v.b - root); }
-            else { x1 = (-v.b + root) / (2 * v.a); x2 = 2 * v.c / (-v.b + root); }
+            const rt = Math.sqrt(D);
+            if (v.b >= 0) { x2 = (-v.b - rt) / (2 * v.a); x1 = 2 * v.c / (-v.b - rt); }
+            else { x1 = (-v.b + rt) / (2 * v.a); x2 = 2 * v.c / (-v.b + rt); }
+            root = `√${p(D)}`;
+            steps.push(`D &gt; 0 — корней два; √D ${eqm(rt)}`);
           }
           out.push({ label: 'x₁', value: x1, primary: true }, { label: 'x₂', value: x2, primary: true });
+          steps.push(`x₁ = (−b + √D) / (2a) = (−${bb} + ${root}) / ${a2}${f1} ${eq(x1)}`,
+            `x₂ = (−b − √D) / (2a) = (−${bb} − ${root}) / ${a2}${f2} ${eq(x2)}`);
         } else {
           const re = B === BigInt(0) ? 0 : -v.b / (2 * v.a), im = Math.sqrt(-D) / Math.abs(2 * v.a);
           const i = (im === 1 ? '' : F(im)) + 'i';
           out.push({ label: 'x₁', text: re ? `${F(re)} + ${i}` : i, primary: true }, { label: 'x₂', text: re ? `${F(re)} − ${i}` : `−${i}`, primary: true });
           note = 'D&lt;0 — корни комплексные.';
+          steps.push('D &lt; 0 — действительных корней нет; комплексные: x = −b/(2a) ± i·√(−D)/|2a|',
+            `Действительная часть: −b/(2a) = −${bb} / ${a2} ${eqm(re)}`,
+            `Мнимая часть: √(−D)/|2a| = √(−${p(D)}) / |2·${p(v.a)}| ${eqm(im)}`);
         }
-        return { outputs: out, formula: 'x = (−b ± √D) ⁄ 2a,&nbsp; D = b² − 4ac', note };
+        const roots = out.slice(1);
+        return {
+          outputs: out, formula: 'x = (−b ± √D) ⁄ 2a,&nbsp; D = b² − 4ac', note,
+          steps: Number.isFinite(D) ? done(steps, ...roots.map((o, j) => [roots.length > 1 ? 'x' + '₁₂'[j] : 'x', o])) : undefined,
+        };
       },
       explain: '<p>Уравнение <code>ax²+bx+c=0</code> решается через дискриминант <code>D=b²−4ac</code>. Если D&gt;0 — два корня, D=0 — один, D&lt;0 — комплексные. Корни: <code>x = (−b±√D)/2a</code>.</p>',
       faq: [
@@ -121,12 +176,27 @@
       ],
       compute(v) {
         if (Number.isNaN(v.a) || Number.isNaN(v.b)) return { note: 'Введите оба числа.' };
-        if (v.mode === 'of') return { outputs: [{ label: `${F(v.a)}% от ${F(v.b)}`, value: v.a / 100 * v.b, primary: true }], formula: 'X⁄100 · Y' };
+        const { n, p, eq, eqm, done } = window.CE.step;
+        const solve = (outputs, given, ...rest) => done([`Дано: ${given}`, ...rest], ['Искомое', outputs[0]]);
+        if (v.mode === 'of') {
+          const outputs = [{ label: `${F(v.a)}% от ${F(v.b)}`, value: v.a / 100 * v.b, primary: true }];
+          return { outputs, formula: 'X⁄100 · Y', steps: solve(outputs, `X = ${n(v.a)}%, Y = ${n(v.b)}. Найти: X% от Y`,
+            'Формула: искомое = X/100 · Y', `${n(v.a)}% ${eqm(v.a / 100)}`,
+            `Подставим: ${p(v.a)}/100 · ${p(v.b)} ${eq(outputs[0].value)}`) };
+        }
         if (v.mode === 'is' && v.b === 0) return { error: 'Y не может быть 0 — доля от нуля не определена.' };
         if (v.mode === 'chg' && v.a === 0) return { error: 'Изменение в % от нуля не определено: Y₁ должно быть ненулевым.' };
-        if (v.mode === 'is') return { outputs: [{ label: `${F(v.a)} от ${F(v.b)}`, value: v.a / v.b * 100, unit: '%', primary: true }], formula: 'X⁄Y · 100%' };
+        if (v.mode === 'is') {
+          const outputs = [{ label: `${F(v.a)} от ${F(v.b)}`, value: v.a / v.b * 100, unit: '%', primary: true }];
+          return { outputs, formula: 'X⁄Y · 100%', steps: solve(outputs, `X = ${n(v.a)}, Y = ${n(v.b)}. Найти: сколько процентов X составляет от Y`,
+            'Формула: искомое = X/Y · 100%', `Подставим: ${p(v.a)}/${p(v.b)} · 100% ${eq(outputs[0].value)} %`) };
+        }
         const chg = (v.b - v.a) / v.a * 100;
-        return { outputs: [{ label: 'Изменение', value: chg, unit: '%', primary: true }], formula: '(Y₂ − Y₁)⁄Y₁ · 100%', note: chg >= 0 ? 'Рост.' : 'Снижение.' };
+        const outputs = [{ label: 'Изменение', value: chg, unit: '%', primary: true }];
+        return { outputs, formula: '(Y₂ − Y₁)⁄Y₁ · 100%', note: chg >= 0 ? 'Рост.' : 'Снижение.', steps: solve(outputs,
+          `Y₁ = ${n(v.a)}, Y₂ = ${n(v.b)}. Найти: изменение в %`, 'Формула: искомое = (Y₂ − Y₁)/Y₁ · 100%',
+          `Разность: Y₂ − Y₁ = ${n(v.b)} − ${p(v.a)} ${eqm(v.b - v.a)}`,
+          `Подставим: (${n(v.b)} − ${p(v.a)})/${p(v.a)} · 100% ${eq(chg)} %`) };
       },
       explain: '<p>Три самых частых вопроса о процентах: «сколько составит X% от Y», «какую долю в % составляет X от Y» и «на сколько % изменилась величина».</p>',
       faq: [
@@ -149,10 +219,26 @@
         const have = ['a', 'b', 'c'].filter(k => !Number.isNaN(v[k]));
         if (have.length !== 2) return { note: 'Заполните ровно два поля.' };
         if (have.some(k => v[k] <= 0)) return { error: 'Длины сторон треугольника должны быть больше нуля.' };
-        if (Number.isNaN(v.c)) return { outputs: [{ label: 'Гипотенуза c', value: Math.hypot(v.a, v.b), primary: true }], formula: 'c = √(a² + b²)' };
+        const { n, p, eq, eqm, done } = window.CE.step;
+        if (Number.isNaN(v.c)) {
+          const outputs = [{ label: 'Гипотенуза c', value: Math.hypot(v.a, v.b), primary: true }];
+          return { outputs, formula: 'c = √(a² + b²)', steps: done([
+            `Дано: a = ${n(v.a)}, b = ${n(v.b)}. Найти: c`,
+            'Теорема Пифагора: a² + b² = c²',
+            'Выразим искомую величину: c = √(a² + b²)',
+            `Подставим: c = √(${p(v.a)}² + ${p(v.b)}²) ${eqm(v.a * v.a + v.b * v.b, '√')} ${eq(outputs[0].value)}`,
+          ], ['c', outputs[0]]) };
+        }
         const known = Number.isNaN(v.a) ? 'a' : 'b', other = known === 'a' ? v.b : v.a;
         if (v.c <= other) return { error: 'Гипотенуза должна быть больше катета.' };
-        return { outputs: [{ label: 'Катет ' + known, value: Math.sqrt(v.c * v.c - other * other), primary: true }], formula: known + ' = √(c² − ' + (known === 'a' ? 'b' : 'a') + '²)' };
+        const outputs = [{ label: 'Катет ' + known, value: Math.sqrt(v.c * v.c - other * other), primary: true }];
+        const leg = known === 'a' ? 'b' : 'a';
+        return { outputs, formula: known + ' = √(c² − ' + leg + '²)', steps: done([
+          `Дано: ${leg} = ${n(other)}, c = ${n(v.c)}. Найти: ${known}`,
+          'Теорема Пифагора: a² + b² = c²',
+          `Выразим искомую величину: ${known} = √(c² − ${leg}²)`,
+          `Подставим: ${known} = √(${p(v.c)}² − ${p(other)}²) ${eqm(v.c * v.c - other * other, '√')} ${eq(outputs[0].value)}`,
+        ], [known, outputs[0]]) };
       },
       explain: '<p>В прямоугольном треугольнике сумма квадратов катетов равна квадрату гипотенузы: <code>a²+b²=c²</code>.</p>',
       faq: [
@@ -173,17 +259,29 @@
         { key: 'z', label: 'Сторона c (только Герон)', optional: true },
       ],
       compute(v) {
+        const { n, p, pm, eq, eqm, done } = window.CE.step;
         const used = v.mode === 'bh' ? [v.x, v.y] : [v.x, v.y, v.z];
         if (used.some(x => x < 0)) return { error: 'Длины не могут быть отрицательными.' };
         if (v.mode === 'bh') {
           if (Number.isNaN(v.x) || Number.isNaN(v.y)) return { note: 'Введите основание и высоту.' };
-          return { outputs: [{ label: 'Площадь', value: 0.5 * v.x * v.y, primary: true }], formula: 'S = ½ · основание · высота' };
+          const outputs = [{ label: 'Площадь', value: 0.5 * v.x * v.y, primary: true }];
+          return { outputs, formula: 'S = ½ · основание · высота', steps: done([
+            `Дано: основание a = ${n(v.x)}, высота h = ${n(v.y)}. Найти: S`,
+            'Формула (искомая S уже выражена): S = ½·a·h',
+            `Подставим: S = ½ · ${p(v.x)} · ${p(v.y)} ${eq(outputs[0].value)}`,
+          ], ['S', outputs[0]]) };
         }
         const [a, b, c] = [v.x, v.y, v.z];
         if ([a, b, c].some(Number.isNaN)) return { note: 'Введите три стороны.' };
         if (a + b <= c || a + c <= b || b + c <= a) return { error: 'Такого треугольника не существует (неравенство треугольника).' };
-        const p = (a + b + c) / 2, S = Math.sqrt(p * (p - a) * (p - b) * (p - c));
-        return { outputs: [{ label: 'Полупериметр p', value: p }, { label: 'Площадь', value: S, primary: true }], formula: 'S = √(p(p−a)(p−b)(p−c))' };
+        const hp = (a + b + c) / 2, S = Math.sqrt(hp * (hp - a) * (hp - b) * (hp - c));
+        const outputs = [{ label: 'Полупериметр p', value: hp }, { label: 'Площадь', value: S, primary: true }];
+        return { outputs, formula: 'S = √(p(p−a)(p−b)(p−c))', steps: done([
+          `Дано: a = ${n(a)}, b = ${n(b)}, c = ${n(c)}. Найти: S`,
+          'Формула Герона: S = √(p(p − a)(p − b)(p − c)), где p = (a + b + c)/2',
+          `Полупериметр: p = (${p(a)} + ${p(b)} + ${p(c)})/2 ${eqm(hp)}`,
+          `Подставим: S = √(${pm(hp)}·(${pm(hp)} − ${p(a)})·(${pm(hp)} − ${p(b)})·(${pm(hp)} − ${p(c)})) ${eqm(S * S, '√')} ${eq(S)}`,
+        ], ['S', outputs[1]]) };
       },
       explain: '<p>Площадь треугольника: через основание и высоту <code>S=½bh</code>, либо по трём сторонам формулой Герона с полупериметром <code>p=(a+b+c)/2</code>.</p>',
       faq: [
@@ -201,13 +299,24 @@
       compute(v) {
         if (Number.isNaN(v.r)) return { note: 'Введите радиус r ≥ 0.' };
         if (v.r < 0) return { error: 'Радиус не может быть отрицательным.' };
+        const outputs = [
+          { label: 'Площадь', value: Math.PI * v.r * v.r, primary: true },
+          { label: 'Длина окружности', value: 2 * Math.PI * v.r },
+          { label: 'Диаметр', value: 2 * v.r },
+        ];
+        const { n, p, eq, eqm, done } = window.CE.step, r = p(v.r);
+        // точный вид: 9π, 6π
+        const pi = k => k === 1 ? '= π ' : k ? eqm(k, '', 'π') + ' ' : '';
         return {
-          outputs: [
-            { label: 'Площадь', value: Math.PI * v.r * v.r, primary: true },
-            { label: 'Длина окружности', value: 2 * Math.PI * v.r },
-            { label: 'Диаметр', value: 2 * v.r },
-          ],
+          outputs,
           formula: 'S = πr²&nbsp;&nbsp;|&nbsp;&nbsp;C = 2πr',
+          steps: done([
+            `Дано: r = ${n(v.r)}. Найти: S, C, d`,
+            'Формулы: S = πr²; C = 2πr; d = 2r',
+            `S = π·${r}² ${pi(v.r * v.r)}${eq(outputs[0].value)}`,
+            `C = 2·π·${r} ${pi(2 * v.r)}${eq(outputs[1].value)}`,
+            `d = 2·${r} ${eq(outputs[2].value)}`,
+          ], ['S', outputs[0]], ['C', outputs[1]], ['d', outputs[2]]),
         };
       },
       explain: '<p>Площадь круга <code>S=πr²</code>, длина окружности <code>C=2πr</code>, диаметр <code>d=2r</code>.</p>',
@@ -229,9 +338,18 @@
         let a = Math.abs(v.a), b = Math.abs(v.b);
         if (a === 0 && b === 0) return { error: 'Хотя бы одно число должно быть ненулевым.' };
         const A = a, B = b;
-        while (b) { [a, b] = [b, a % b]; }
+        const { n, p, eq, done } = window.CE.step;
+        const rows = [];
+        if (a < b) [a, b] = [b, a];
+        while (b) { const q = a % b; rows.push(`${n(a)} = ${n(b)}·${n((a - q) / b)} + ${n(q)}`); [a, b] = [b, q]; }
         const g = a, l = A / g * B;
-        return { outputs: [{ label: 'НОД', value: g, primary: true }, { label: 'НОК', value: l, primary: true }], formula: 'НОК(a,b) = a·b ⁄ НОД(a,b)' };
+        const outputs = [{ label: 'НОД', value: g, primary: true }, { label: 'НОК', value: l, primary: true }];
+        return { outputs, formula: 'НОК(a,b) = a·b ⁄ НОД(a,b)', steps: done([
+          `Дано: a = ${n(v.a)}, b = ${n(v.b)}. Найти: НОД и НОК` + (v.a < 0 || v.b < 0 ? ' (знак на них не влияет — берём модули)' : ''),
+          rows.length ? `Алгоритм Евклида — делим с остатком, пока остаток не станет 0:<br>${(rows.length > 12 ? [...rows.slice(0, 8), '…', ...rows.slice(-2)] : rows).join('<br>')}` : 'НОД(a, 0) = |a|: на |a| делится и само число, и ноль',
+          rows.length ? `НОД — последний ненулевой остаток (или меньшее число, если разделилось сразу): НОД ${eq(g)}` : `НОД ${eq(g)}`,
+          `НОК = |a·b| / НОД = ${p(A)}·${p(B)} / ${p(g)} ${eq(l)}`,
+        ], ['НОД', outputs[0]], ['НОК', outputs[1]]) };
       },
       explain: '<p>НОД находится алгоритмом Евклида, НОК — через <code>НОК(a,b)=a·b/НОД(a,b)</code>.</p>',
       faq: [
@@ -249,13 +367,22 @@
       compute(v) {
         if (Number.isNaN(v.x) || v.x <= 0) return { note: 'x должен быть > 0.' };
         if (Number.isNaN(v.base) || v.base <= 0 || v.base === 1) return { error: 'Основание > 0 и ≠ 1.' };
+        const outputs = [
+          { label: `log_${F(v.base)}(${F(v.x)})`, value: Math.log(v.x) / Math.log(v.base), primary: true },
+          { label: 'ln(x)', value: Math.log(v.x) },
+          { label: 'lg(x)', value: Math.log10(v.x) },
+        ];
+        const { n, p, pm, eq, eqm, done } = window.CE.step;
         return {
-          outputs: [
-            { label: `log_${F(v.base)}(${F(v.x)})`, value: Math.log(v.x) / Math.log(v.base), primary: true },
-            { label: 'ln(x)', value: Math.log(v.x) },
-            { label: 'lg(x)', value: Math.log10(v.x) },
-          ],
+          outputs,
           formula: 'log_b(x) = ln(x) ⁄ ln(b)',
+          steps: done([
+            `Дано: x = ${n(v.x)}, основание b = ${n(v.base)}. Найти: log_b(x) — степень, в которую надо возвести b, чтобы получить x`,
+            'Формула перехода к натуральному логарифму: log_b(x) = ln x / ln b',
+            `ln x = ln ${p(v.x)} ${eqm(outputs[1].value)}; ln b = ln ${p(v.base)} ${eqm(Math.log(v.base))}`,
+            `Подставим: log_b(x) = ${pm(outputs[1].value)} / ${pm(Math.log(v.base))} ${eq(outputs[0].value)}`,
+            `Десятичный логарифм: lg ${p(v.x)} ${eq(outputs[2].value)}`,
+          ], ['log_b(x)', outputs[0]]),
         };
       },
       explain: '<p>Логарифм по любому основанию через натуральный: <code>log_b(x)=ln x / ln b</code>. ln — основание e, lg — основание 10.</p>',
@@ -278,13 +405,22 @@
         if (n > 170) return { error: 'n слишком велико (переполнение факториала, n ≤ 170).' };
         const fact = k => { let p = 1; for (let i = 2; i <= k; i++) p *= i; return p; };
         const out = [{ label: 'n!', value: fact(n) }];
+        const { eq, pm, cut, done } = window.CE.step;
+        const prod = k => k < 2 ? '' : ` = ${cut(Array.from({ length: k }, (_, i) => i + 1), '·', 8)}`;
+        const row = k => `${k}!${prod(k)} ${eq(fact(k))}`;
+        const steps = [`Дано: n = ${n}` + (Number.isNaN(v.r) ? '. Найти: n!' : `, r = ${v.r}. Найти: n!, C(n,r), A(n,r)`),
+          'Формулы: n! = 1·2·…·n (0! = 1)' + (Number.isNaN(v.r) ? '' : '; C(n,r) = n!/(r!·(n − r)!); A(n,r) = n!/(n − r)!'),
+          `Факториал: ${row(n)}`];
         if (!Number.isNaN(v.r)) {
           const r = v.r;
           if (r < 0 || r > n) return { error: 'Нужно 0 ≤ r ≤ n.' };
           out.push({ label: `C(n,r) — сочетания`, value: fact(n) / (fact(r) * fact(n - r)), primary: true });
           out.push({ label: `A(n,r) — размещения`, value: fact(n) / fact(n - r), primary: true });
+          steps.push(`r! = ${row(r)}; (n − r)! = (${n} − ${r})! = ${row(n - r)}`,
+            `C(${n},${r}) = ${n}!/(${r}!·${n - r}!) = ${pm(fact(n))}/(${pm(fact(r))}·${pm(fact(n - r))}) ${eq(out[1].value)}`,
+            `A(${n},${r}) = ${n}!/${n - r}! = ${pm(fact(n))}/${pm(fact(n - r))} ${eq(out[2].value)}`);
         }
-        return { outputs: out, formula: 'C(n,r)=n!⁄(r!(n−r)!),&nbsp; A(n,r)=n!⁄(n−r)!' };
+        return { outputs: out, formula: 'C(n,r)=n!⁄(r!(n−r)!),&nbsp; A(n,r)=n!⁄(n−r)!', steps: done(steps, ...out.map((o, i) => [['n!', 'C(n,r)', 'A(n,r)'][i], o])) };
       },
       explain: '<p>Сочетания <code>C(n,r)</code> — выбор без учёта порядка, размещения <code>A(n,r)</code> — с учётом порядка. Факториал <code>n!</code> — число перестановок.</p>',
       faq: [
@@ -304,7 +440,14 @@
         if (v.b === 0) return { error: 'b = 0: отношение a ⁄ b не определено (деление на ноль).' };
         if (v.a === 0) return { error: v.c === 0 ? 'При a = 0 и c = 0 подходит любой x ≠ 0 — однозначного ответа нет.' : 'Решений нет: 0 ⁄ b не может равняться c ⁄ x при c ≠ 0.' };
         if (v.c === 0) return { error: 'Решений нет: c ⁄ x = 0 не бывает ни при каком x, а a ⁄ b ≠ 0.' };
-        return { outputs: [{ label: 'x', value: v.b * v.c / v.a, primary: true }], formula: 'a⁄b = c⁄x → x = b·c ⁄ a' };
+        const outputs = [{ label: 'x', value: v.b * v.c / v.a, primary: true }];
+        const { n, p, pm, eq, done } = window.CE.step;
+        return { outputs, formula: 'a⁄b = c⁄x → x = b·c ⁄ a', steps: done([
+          `Дано: a = ${n(v.a)}, b = ${n(v.b)}, c = ${n(v.c)}: ${p(v.a)}/${p(v.b)} = ${p(v.c)}/x. Найти: x`,
+          'Основное свойство пропорции: a·x = b·c',
+          'Выразим искомую величину: x = b·c/a',
+          `Подставим: x = ${p(v.b)}·${p(v.c)}/${p(v.a)} = ${pm(v.b * v.c)}/${p(v.a)} ${eq(outputs[0].value)}`,
+        ], ['x', outputs[0]]) };
       },
       explain: '<p>Из пропорции <code>a/b = c/x</code> неизвестное находится перекрёстным умножением: <code>x = b·c/a</code>.</p>',
       faq: [
@@ -325,7 +468,15 @@
         if (v.n === 0) { /* корень нулевой степени не определён */ }
         else if (v.x >= 0) out.push({ label: `корень n-й степени из x`, value: Math.pow(v.x, 1 / v.n) });
         else if (Number.isInteger(v.n) && Math.abs(v.n) % 2 === 1) out.push({ label: `корень n-й степени из x (нечётная n)`, value: -Math.pow(-v.x, 1 / v.n) });
-        return { outputs: out, formula: 'xⁿ&nbsp;&nbsp;|&nbsp;&nbsp;ⁿ√x = x^(1⁄n)' };
+        const { n, p, eq, done } = window.CE.step, x = p(v.x), k = n(v.n);
+        const steps = [`Дано: x = ${n(v.x)}, n = ${k}. Найти: xⁿ` + (out[1] ? ' и ⁿ√x' : ''),
+          'Формулы: xⁿ — степень' + (v.n < 0 ? ' (при n &lt; 0: xⁿ = 1/x⁻ⁿ)' : '') + (v.n === 0 ? ': при n = 0 она равна 1' : '') + (out[1] ? '; ⁿ√x = x^(1/n)' : ''),
+          `xⁿ = ${x}<sup>${k}</sup>`
+            + (Number.isInteger(v.n) && v.n > 1 && v.n <= 6 ? ` = ${Array(v.n).fill(x).join('·')}` : '')
+            + (v.n < 0 ? ` = 1/${x}<sup>${n(-v.n)}</sup>` : '') + ` ${eq(out[0].value)}`];
+        if (out[1]) steps.push(v.x >= 0 ? `ⁿ√x = ${x}<sup>1/${p(v.n)}</sup> ${eq(out[1].value)}`
+          : `Показатель n нечётный, корень из отрицательного числа есть: ⁿ√x = −ⁿ√|x| = −${p(-v.x)}<sup>1/${p(v.n)}</sup> ${eq(out[1].value)}`);
+        return { outputs: out, formula: 'xⁿ&nbsp;&nbsp;|&nbsp;&nbsp;ⁿ√x = x^(1⁄n)', steps: done(steps, ['xⁿ', out[0]], ...(out[1] ? [['ⁿ√x', out[1]]] : [])) };
       },
       explain: '<p>Возведение в степень и обратная операция — корень: <code>ⁿ√x = x^(1/n)</code>.</p>',
       faq: [
@@ -369,7 +520,27 @@
         if (sd < zero) { sn = -sn; sd = -sd; }
         const out = [{ label: 'Дробь', text: `${sn}/${sd}`, primary: true }, { label: 'Десятичная', value: Number(sn) / Number(sd), digits: 6 }];
         if (sd === BigInt(1)) out.push({ label: 'Целое', value: Number(sn) });
-        return { outputs: out, formula: 'привести к общему знаменателю → сократить на НОД', note: g > BigInt(1) ? `Сократили на НОД = ${g}.` : 'Дробь уже несократима.' };
+        const { n, p, eq, done } = window.CE.step;
+        const q = z => z < zero ? `(${z})` : `${z}`, fr = (x, y) => `${q(x)}/${q(y)}`;
+        const isDec = ![v.a, v.b, v.c, v.d].every(Number.isInteger);
+        const sign = { add: '+', sub: '−', mul: '·', div: ':' }[v.op];
+        const [A, B, C, D] = [a, b, c, d].map(q);
+        const rule = {
+          add: ['Общий знаменатель b·d: a/b + c/d = (a·d + c·b)/(b·d)', `(${A}·${D} + ${C}·${B})/(${B}·${D})`],
+          sub: ['Общий знаменатель b·d: a/b − c/d = (a·d − c·b)/(b·d)', `(${A}·${D} − ${C}·${B})/(${B}·${D})`],
+          mul: ['Числитель на числитель, знаменатель на знаменатель: a/b · c/d = (a·c)/(b·d)', `(${A}·${C})/(${B}·${D})`],
+          div: ['Деление — умножение на перевёрнутую дробь: a/b : c/d = (a·d)/(b·c)', `(${A}·${D})/(${B}·${C})`],
+        }[v.op];
+        const steps = [
+          `Дано: ${p(v.a)}/${p(v.b)} ${sign} ${p(v.c)}/${p(v.d)}`,
+          isDec && `Переведём десятичные в обыкновенные дроби: ${fr(a, b)} ${sign} ${fr(c, d)}`,
+          `Формула. ${rule[0]}`,
+          `Подставим: ${rule[1]} = ${fr(num, den)}`,
+          num === zero ? 'Числитель равен 0 — вся дробь равна 0'
+            : g > BigInt(1) ? `Сократим на НОД = ${g}: ${fr(num, den)} = ${sn}/${sd}` : `НОД = 1 — дробь несократима: ${sn}/${sd}`,
+          `Десятичная запись: ${q(sn)}/${sd} ${eq(out[1].value, 6)}`,
+        ].filter(Boolean);
+        return { outputs: out, formula: 'привести к общему знаменателю → сократить на НОД', steps: Number.isFinite(out[1].value) ? done(steps, ['дробь', out[0]], ['десятичная', out[1]]) : undefined, note: g > BigInt(1) ? `Сократили на НОД = ${g}.` : 'Дробь уже несократима.' };
       },
       explain: '<p>Сложение/вычитание дробей — через общий знаменатель, умножение — «числитель на числитель», деление — умножением на обратную. Результат сокращается на НОД числителя и знаменателя.</p>',
       faq: [
@@ -387,7 +558,14 @@
       compute(v) {
         if ([v.a, v.b].some(Number.isNaN)) return { note: 'Введите a и b.' };
         if (v.a === 0) return { note: v.b === 0 ? 'a=0, b=0 → x — любое число (бесконечно решений).' : 'a=0, b≠0 → решений нет.' };
-        return { outputs: [{ label: 'x', value: -v.b / v.a, primary: true }], formula: 'ax + b = 0 → x = −b ⁄ a' };
+        const outputs = [{ label: 'x', value: -v.b / v.a, primary: true }];
+        const { n, p, eq, done } = window.CE.step;
+        return { outputs, formula: 'ax + b = 0 → x = −b ⁄ a', steps: done([
+          `Дано: a = ${n(v.a)}, b = ${n(v.b)}: ${p(v.a)}·x + ${p(v.b)} = 0. Найти: x`,
+          `Перенесём b вправо с обратным знаком: ax = −b, то есть ${p(v.a)}·x = ${n(-v.b || 0)}`,
+          'Выразим искомую величину: x = −b/a',
+          `Подставим: x = −${p(v.b)} / ${p(v.a)} ${eq(outputs[0].value)}`,
+        ], ['x', outputs[0]]) };
       },
       explain: '<p>Линейное уравнение <code>ax+b=0</code> при <code>a≠0</code> имеет единственный корень <code>x=−b/a</code>. Если <code>a=0</code> — либо нет решений, либо их бесконечно много.</p>',
       faq: [
@@ -418,12 +596,22 @@
         const cell = (label, value, digits) => value === null ? { label, text: 'не существует' }
           : !Number.isFinite(value) ? { label, text: 'слишком велико' } : { label, value, digits };
         const undef = [f0, d1, d2].includes(null);
+        const outputs = [
+          Object.assign(cell("f′(x₀)", d1, 5), { primary: true }),
+          cell("f(x₀)", f0, 5),
+          cell("f″(x₀)", d2, 3),
+        ];
+        const { n, p, eq, done } = window.CE.step;
+        const [s0, s1, s2, put] = DERIV_STEPS[v.fx], [t0, t1, t2] = put(p(v.x0));
         return {
-          outputs: [
-            Object.assign(cell("f′(x₀)", d1, 5), { primary: true }),
-            cell("f(x₀)", f0, 5),
-            cell("f″(x₀)", d2, 3),
-          ],
+          outputs,
+          steps: [f0, d1, d2].every(Number.isFinite) ? done([
+            `Дано: f(x) = ${s0}, x₀ = ${n(v.x0)}` + (/sin|cos/.test(v.fx) ? ' рад' : '') + '. Найти: f′(x₀), f″(x₀)',
+            `По таблице производных: f′(x) = ${s1}; f″(x) = ${s2}`,
+            `f(x₀) = ${t0} ${eq(f0, 5)}`,
+            `Подставим: f′(x₀) = ${t1} ${eq(d1, 5)}`,
+            t2 === '2' ? 'f″(x₀) = 2 (не зависит от x₀)' : `f″(x₀) = ${t2} ${eq(d2, 3)}`,
+          ], ['f′(x₀)', outputs[0]], ['f″(x₀)', outputs[2]]) : undefined,
           formula: 'точные формулы производных f′(x) и f″(x)',
           note: undef ? 'В этой точке функция или её производная не определена: проверьте область определения (ln x — при x &gt; 0, √x — при x ≥ 0, 1/x — при x ≠ 0).'
             : 'Значения посчитаны по таблице производных, без численного приближения.',
@@ -471,17 +659,44 @@ explain: '<p>Производная — мгновенная скорость и
           { label: 'f(' + vr + ')', text: node.toString() },
           { label: "f′(" + vr + ')', text: derStr, primary: true },
         ];
+        // выражение и имя переменной ввёл пользователь, а шаги и формула вставляются как HTML
+        const { n, esc, eq, done } = window.CE.step;
+        const raw = math.derivative(node, vr, { simplify: false }).toString();
+        const X = esc(vr), src = esc(node.toString()), res = esc(derStr);
+        const uses = t => node.filter(t).length > 0, op = (q, sgn) => q.isOperatorNode && sgn.includes(q.op);
+        const dep = q => q.filter(z => z.isSymbolNode && z.name === vr).length > 0;
+        const rules = [
+          uses(q => op(q, '+-') && q.args.length > 1) && 'суммы (u ± v)′ = u′ ± v′',
+          uses(q => op(q, '*') && q.args.every(dep)) && 'произведения (u·v)′ = u′·v + u·v′',
+          uses(q => op(q, '*') && q.args.some(dep) && !q.args.every(dep)) && 'постоянного множителя (c·u)′ = c·u′',
+          uses(q => op(q, '/') && dep(q.args[1])) && 'частного (u/v)′ = (u′·v − u·v′)/v²',
+          uses(q => op(q, '^') && dep(q.args[0])) && 'степени (uⁿ)′ = n·uⁿ⁻¹·u′',
+          uses(q => op(q, '^') && dep(q.args[1])) && 'показательной функции (aᵘ)′ = aᵘ·ln a·u′',
+          uses(q => q.isFunctionNode && q.args.some(z => dep(z) && !z.isSymbolNode)) && 'сложной функции f(g)′ = f′(g)·g′',
+        ].filter(Boolean);
+        const steps = [
+          `Дано: f(${X}) = ${src}. Найти: f′(${X})`,
+          rules.length ? `Применим правила: ${rules.join('; ')}` : 'Применим таблицу производных',
+          raw !== derStr && raw.length <= 200 && `Дифференцируем: f′(${X}) = ${esc(raw)}`,
+          `${raw !== derStr && raw.length <= 200 ? 'После упрощения' : 'Получаем'}: f′(${X}) = ${res}`,
+        ].filter(Boolean);
+        const pairs = [[`f′(${X})`, outputs[1]]];
         let note = 'Символьное дифференцирование (math.js, считается прямо в браузере). ln = натуральный логарифм.';
         if (!Number.isNaN(v.x0)) {
           try {
             const scope = {}; scope[vr] = v.x0;
             outputs.push({ label: 'f(' + F(v.x0) + ')', value: node.evaluate(scope), digits: 6 });
             outputs.push({ label: "f′(" + F(v.x0) + ')', value: der.evaluate(scope), digits: 6 });
+            if (outputs.slice(2).every(o => Number.isFinite(o.value))) {
+              steps.push(`Подставим ${X} = ${n(v.x0)}: f(${n(v.x0)}) ${eq(outputs[2].value, 6)}; f′(${n(v.x0)}) ${eq(outputs[3].value, 6)}`);
+              pairs.push([`f′(${n(v.x0)})`, outputs[3]]);
+            }
           } catch (e) { note = 'Производную нашёл, но в точке не вычислил (проверьте область определения).'; }
         }
         return {
           outputs,
-          formula: 'd⁄d' + vr + ' [ ' + node.toString() + ' ] = ' + derStr,
+          formula: 'd⁄d' + X + ' [ ' + src + ' ] = ' + res,
+          steps: done(steps, ...pairs),
           note,
         };
       },
@@ -519,8 +734,18 @@ explain: '<p>Производная — мгновенная скорость и
         if (v.fx === 'Math.sqrt(x)' && lo < 0) return { error: 'Функция √x не определена при x < 0 — оба предела должны быть неотрицательными.' };
         const val = v.a === v.b ? 0 : table(v.a, v.b);
         if (!Number.isFinite(val)) return { error: 'Значение интеграла слишком велико для вычисления.' };
+        const outputs = [{ label: '∫ₐᵇ f(x)dx', value: val || 0, digits: 6, primary: true }];
+        const { n, p, pm, eq, eqm, done } = window.CE.step;
+        const [s, prim, put, Fx] = INTEGRAL_STEPS[v.fx], Fa = Fx(v.a) || 0, Fb = Fx(v.b) || 0;
         return {
-          outputs: [{ label: '∫ₐᵇ f(x)dx', value: val || 0, digits: 6, primary: true }],
+          outputs,
+          steps: Number.isFinite(Fa) && Number.isFinite(Fb) ? done([
+            `Дано: f(x) = ${s}, a = ${n(v.a)}, b = ${n(v.b)}. Найти: ∫ₐᵇ f(x)dx`,
+            'Формула Ньютона — Лейбница: ∫ₐᵇ f(x)dx = F(b) − F(a)',
+            `Первообразная: F(x) = ${prim}`,
+            `F(b) = ${put(p(v.b))} ${eqm(Fb)}; F(a) = ${put(p(v.a))} ${eqm(Fa)}`,
+            v.a === v.b ? 'Пределы совпадают: F(b) − F(a) = 0' : `Подставим: F(b) − F(a) = ${pm(Fb)} − ${pm(Fa)} ${eq(outputs[0].value, 6)}`,
+          ], ['∫ₐᵇ f(x)dx', outputs[0]]) : undefined,
           formula: 'формула Ньютона — Лейбница: F(b) − F(a)',
           note: 'Значение посчитано через первообразную, без численного приближения.',
         };

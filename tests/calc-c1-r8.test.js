@@ -89,3 +89,111 @@ test('R8 тонкая линза: f, dᵢ, d₀', () => {
   has('thin-lens', { di: 0.5, f: -0.5 }, 'd₀ = f·dᵢ / (dᵢ − f)', '(-0,5) м · 0,5 м / (0,5 м − (-0,5) м) = -0,25 м', '−0,5 / (-0,25) = 2');
   none('thin-lens', { d0: 0.1, f: 0.1 });
 });
+
+// ---------- математика ----------
+test('R8 квадратное уравнение: D>0 (квадрат и нет), D=0, D<0, a=0, a=b=0', () => {
+  has('quadratic', { a: 1, b: -3, c: 2 }, 'D = b² − 4ac', 'D = (-3)² − 4·1·2 = 9 − 8 = 1', 'x₁ = (−b + √D) / (2a) = (−(-3) + 1) / (2·1) = 2', '= 1');
+  has('quadratic', { a: 10, b: -9, c: 1.4 }, '= 7/10 = 0,7', '= 1/5 = 0,2');
+  has('quadratic', { a: 1, b: -3, c: 1 }, '√5', '≈ 2,618', '≈ 0,382');
+  has('quadratic', { a: 4, b: 4, c: 1 }, 'D = 0', 'x = −4 / (2·4) = -1/2 = -0,5');
+  has('quadratic', { a: -1, b: 2, c: -5 }, 'D &lt; 0', '4·(-1)·(-5)', '1 + 2i');
+  has('quadratic', { a: 0, b: 2, c: -6 }, 'x = −c/b', 'x = −(-6) / 2 = 3');
+  none('quadratic', { a: 0, b: 0, c: 1 });
+});
+test('R8 проценты: три режима', () => {
+  has('percentage', { mode: 'of', a: 20, b: -150 }, 'X/100 · Y', '20/100 · (-150) = -30');
+  has('percentage', { mode: 'is', a: 30, b: 150 }, '30/150 · 100% = 20 %');
+  has('percentage', { mode: 'chg', a: -5, b: -8 }, '(-8 − (-5))/(-5) · 100% = 60 %');
+  none('percentage', { mode: 'is', a: 3, b: 0 });
+});
+test('R8 геометрия: Пифагор, треугольник, круг', () => {
+  has('pythagorean', { a: 3, b: 4 }, 'c = √(3² + 4²) = √25 = 5');
+  has('pythagorean', { b: 5, c: 13 }, 'a = √(c² − b²)', '√(13² − 5²) = √144 = 12');
+  has('pythagorean', { a: 5, c: 13 }, 'b = √(c² − a²)', '= 12');
+  none('pythagorean', { a: 5, c: 4 });
+  has('triangle-area', { mode: 'bh', x: 3, y: 5 }, 'S = ½ · 3 · 5 = 7,5');
+  has('triangle-area', { mode: 'heron', x: 3, y: 4, z: 5 }, '= 6', '√(6·(6 − 3)·(6 − 4)·(6 − 5)) = √36 = 6');
+  none('triangle-area', { mode: 'heron', x: 1, y: 1, z: 5 });
+  has('circle', { r: 3 }, 'S = π·3² = 9π ≈ 28,27', 'C = 2·π·3 = 6π ≈ 18,85', 'd = 2·3 = 6');
+  has('circle', { r: 1 }, '= π ≈ 3,142');
+  has('circle', { r: 0 }, 'S = π·0² = 0');
+});
+test('R8 НОД/НОК: алгоритм Евклида строками', () => {
+  has('gcd-lcm', { a: 36, b: -48 }, '48 = 36·1 + 12<br>36 = 12·3 + 0', '36·48 / 12 = 144');
+  has('gcd-lcm', { a: 0, b: 5 }, 'НОД = 5', 'НОК = 0');
+  const long = check('gcd-lcm', { a: 121393, b: 196418 });
+  assert.ok(long.split('<br>').length <= 13, 'длинный Евклид не сокращён');
+  assert.match(long, /…/);
+});
+test('R8 логарифм, комбинаторика, пропорция, степень', () => {
+  has('logarithm', { x: 8, base: 2 }, 'log_b(x) = ln x / ln b', '2,079442 / 0,693147 = 3');
+  has('logarithm', { x: 0.5, base: 10 }, '(-0,693147) / 2,302585 ≈ -0,301');
+  none('logarithm', { x: -1, base: 10 });
+  has('combinatorics', { n: 5, r: 2 }, '5! = 1·2·3·4·5 = 120', 'C(5,2) = 5!/(2!·3!) = 120/(2·6) = 10', 'A(5,2) = 5!/3! = 120/6 = 20');
+  has('combinatorics', { n: 0 }, '0! = 1');
+  has('combinatorics', { n: 20, r: 17 }, '…', '= 1 140');
+  has('proportion', { a: -2, b: 3, c: 4 }, 'a·x = b·c', 'x = 3·4/(-2) = 12/(-2) = -6');
+  none('proportion', { a: 0, b: 3, c: 4 });
+  has('power-root', { x: -2, n: 3 }, '(-2)·(-2)·(-2) = -8', '≈ -1,26');
+  has('power-root', { x: 2, n: -2 }, '= 0,25', '≈ 0,7071');
+  has('power-root', { x: -3, n: 0 }, '= 1');
+  none('power-root', { x: 0, n: -1 });
+});
+test('R8 дроби: четыре действия, сокращение, десятичные', () => {
+  const f = o => ({ a: 1, b: 2, c: 1, d: 3, op: 'add', ...o });
+  has('fractions', f(), '(1·3 + 1·2)/(2·3) = 5/6', '≈ 0,833333');
+  has('fractions', f({ op: 'sub', a: -1 }), '((-1)·3 − 1·2)/(2·3) = (-5)/6');
+  has('fractions', f({ op: 'mul', a: 1.5 }), '15/20 · 1/3', 'НОД = 15: 15/60 = 1/4');
+  has('fractions', f({ op: 'div', c: -1 }), '(1·3)/(2·(-1)) = 3/(-2)', '-3/2');
+  none('fractions', f({ b: 0 }));
+});
+test('R8 линейное уравнение', () => {
+  has('linear-equation', { a: 2, b: -6 }, '2·x + (-6) = 0', 'x = −b/a', 'x = −(-6) / 2 = 3');
+  has('linear-equation', { a: -3, b: 1 }, 'x = −1 / (-3) ≈ 0,3333');
+  none('linear-equation', { a: 0, b: 1 });
+});
+test('R8 производная в точке: все функции списка', () => {
+  has('derivative-point', { fx: 'x*x*x', x0: -2 }, "f′(x) = 3x²", 'f′(x₀) = 3·(-2)² = 12', 'f″(x₀) = 6·(-2) = -12');
+  has('derivative-point', { fx: 'x*x', x0: 3 }, '2·3 = 6');
+  has('derivative-point', { fx: 'Math.log(x)', x0: 2 }, '1/2 = 0,5', '−1/2² = -0,25');
+  has('derivative-point', { fx: '1/x', x0: -2 }, '−1/(-2)² = -0,25', '2/(-2)³ = -0,25');
+  has('derivative-point', { fx: 'Math.sqrt(x)', x0: 4 }, '1/(2·√4) = 0,25');
+  has('derivative-point', { fx: 'Math.sin(x)', x0: 0 }, 'cos 0 = 1');
+  has('derivative-point', { fx: 'Math.cos(x)', x0: 0 }, '−cos 0 = -1');
+  has('derivative-point', { fx: 'Math.exp(x)', x0: 0 }, 'e^0 = 1');
+  none('derivative-point', { fx: '1/x', x0: 0 });
+});
+test('R8 интеграл: F(b) − F(a) у всех функций списка', () => {
+  has('definite-integral', { fx: 'x*x', a: 0, b: 3 }, 'F(x) = x³/3', '3³/3 = 9', '9 − 0 = 9');
+  has('definite-integral', { fx: 'x*x*x', a: -2, b: 0 }, '(-2)⁴/4 = 4', '0 − 4 = -4');
+  has('definite-integral', { fx: 'Math.sin(x)', a: 0, b: Math.PI }, '1 − (-1) = 2');
+  has('definite-integral', { fx: 'Math.cos(x)', a: 0, b: 1 }, '≈ 0,841471');
+  has('definite-integral', { fx: 'Math.exp(x)', a: 0, b: 1 }, '≈ 1,718282');
+  has('definite-integral', { fx: '1/x', a: -1, b: -2 }, 'ln|-2| ≈ 0,693147');
+  has('definite-integral', { fx: 'Math.sqrt(x)', a: 1, b: 4 }, '≈ 4,666667');
+  has('definite-integral', { fx: 'x*x', a: 2, b: 2 }, '= 0');
+  none('definite-integral', { fx: '1/x', a: -1, b: 1 });
+});
+const sym = async (expr, vr = 'x', x0 = NaN) => {
+  Object.assign(dom, { in_expr: expr, in_vr: vr });
+  return W.CEnorm(await run('derivative-symbolic', { expr, vr, x0 }));
+};
+test('R8 символьная производная: правила, подстановка точки', async () => {
+  const t = check('derivative-symbolic', 'x^2*sin(x)', await sym('x^2*sin(x)', 'x', -1));
+  assert.match(t, /произведения/); assert.match(t, /степени/); assert.match(t, /Подставим x = -1/);
+  assert.match(check('derivative-symbolic', 'x^2', await sym('x^2')), /f′\(x\) = 2 \* x/);
+  assert.match(check('derivative-symbolic', 'sin(x^2)', await sym('sin(x^2)')), /сложной функции/);
+});
+test('R8 экранирование: пользовательский текст не попадает в шаги и формулу как HTML', async () => {
+  let seen = 0;
+  for (const e of ['"<img src=x onerror=alert(1)>"*x', 'x + "<b>&"', 'x*(1<2)', 'x+"<script>1</script>"']) {
+    const r = await sym(e);
+    if (r.error) continue;
+    seen++;
+    const html = [...(r.steps || []), r.formula].join('\n').replace(/<\/?b>(?!&)/g, '');
+    assert.doesNotMatch(html, /<(img|script)|onerror=[^&]*>/, `${e}: ${html}`);
+    assert.match(html, /&lt;/, `${e}: ${html}`);
+  }
+  assert.ok(seen > 0, 'ни одно выражение с HTML не дошло до шагов — тест ничего не проверил');
+  assert.strictEqual(W.CE.step.esc('<a href="x">&'), '&lt;a href=&quot;x&quot;&gt;&amp;');
+});
