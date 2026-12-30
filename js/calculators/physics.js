@@ -159,22 +159,13 @@
         ];
         if (Math.abs(path - Math.abs(s)) > 1e-9 * Math.max(1, path)) outs.push({ label: `Пройденный путь (разворот при t = ${F(tStop)} с)`, value: path, unit: 'м' });
         else outs.push({ label: 'Пройденный путь', value: path, unit: 'м' });
-        const { n, p, m, pm, eq, eqm, done } = window.CE.step;
-        const turn = tStop > 0 && tStop < v.t, s1 = turn ? -v.v0 * v.v0 / (2 * v.a) : NaN;
         return {
           outputs: outs,
           formula: 'v = v₀ + a·t&nbsp;&nbsp;|&nbsp;&nbsp;s = v₀·t + a·t²⁄2',
-          steps: done([
-            `Дано: v₀ = ${n(v.v0)} м/с, a = ${n(v.a)} м/с², t = ${n(v.t)} с. Найти: v, s и путь ℓ`,
-            'Формулы: v = v₀ + a·t; s = v₀·t + a·t²/2',
-            `Подставим: v = ${p(v.v0)} м/с + ${p(v.a)} м/с² · ${p(v.t)} с ${eq(vt)} м/с`,
-            `Подставим: s = ${p(v.v0)} м/с · ${p(v.t)} с + ${p(v.a)} м/с² · (${n(v.t)} с)² / 2 ${eq(s)} м`,
-            ...(turn ? [
-              `Разворот (v = 0): t₁ = −v₀/a = −${p(v.v0)} м/с / (${p(v.a)} м/с²) ${eqm(tStop)} с — раньше, чем t, поэтому путь больше перемещения`,
-              `Перемещение до разворота: s₁ = −v₀²/(2a) = −(${n(v.v0)} м/с)² / (2 · ${p(v.a)} м/с²) ${eqm(s1)} м`,
-              `Путь: ℓ = |s₁| + |s − s₁| = |${m(s1)}| + |${m(s)} − ${pm(s1)}| ${eq(path)} м`,
-            ] : [`Тело не меняет направления, поэтому путь равен модулю перемещения: ℓ = |s| ${eq(path)} м`]),
-          ], ['v', outs[0]], ['s', outs[1]], ['ℓ', outs[2]]),
+          steps: [
+            `v = ${F(v.v0)} + ${F(v.a)}·${F(v.t)} = ${F(vt)} м/с`,
+            `s = ${F(v.v0)}·${F(v.t)} + ½·${F(v.a)}·${F(v.t)}² = ${F(s)} м`,
+          ],
         };
       },
       explain: '<p>Кинематика равноускоренного движения по прямой. <code>v = v₀ + a·t</code>, <code>s = v₀·t + ½·a·t²</code>. При a&lt;0 — торможение.</p>',
@@ -197,20 +188,13 @@
         if (Number.isNaN(v.h) || Number.isNaN(v.g) || v.h < 0 || v.g <= 0) return { note: 'Введите высоту h ≥ 0.' };
         const t = Math.sqrt(2 * v.h / v.g);
         const vt = v.g * t;
-        const outputs = [
-          { label: 'Время падения t', value: t, unit: 'с', primary: true },
-          { label: 'Скорость удара v', value: vt, unit: 'м/с' },
-        ];
-        const { n, p, eq, done } = window.CE.step;
         return {
-          outputs,
+          outputs: [
+            { label: 'Время падения t', value: t, unit: 'с', primary: true },
+            { label: 'Скорость удара v', value: vt, unit: 'м/с' },
+          ],
           formula: 't = √(2h⁄g)&nbsp;&nbsp;|&nbsp;&nbsp;v = g·t',
-          steps: done([
-            `Дано: h = ${n(v.h)} м, g = ${n(v.g)} м/с², начальная скорость 0. Найти: t, v`,
-            'Формулы: h = g·t²/2, откуда t = √(2h/g); v = g·t = √(2gh)',
-            `Подставим: t = √(2 · ${p(v.h)} м / (${p(v.g)} м/с²)) ${eq(t)} с`,
-            `Подставим: v = g·t = √(2gh) = √(2 · ${p(v.g)} м/с² · ${p(v.h)} м) ${eq(vt)} м/с`,
-          ], ['t', outputs[0]], ['v', outputs[1]]),
+          steps: [`t = √(2·${F(v.h)}/${F(v.g)}) = ${F(t)} с`, `v = ${F(v.g)}·${F(t)} = ${F(vt)} м/с`],
         };
       },
       explain: '<p>Тело падает из состояния покоя с высоты <code>h</code>. Время <code>t = √(2h/g)</code>, скорость у земли <code>v = √(2gh)</code>. На Земле g ≈ 9.81 м/с².</p>',
@@ -280,13 +264,7 @@
         if (Number.isNaN(v.m) || Number.isNaN(v.v)) return { note: 'Введите массу и скорость.' };
         if (v.m < 0) return { error: 'Масса не может быть отрицательной.' };
         const E = 0.5 * v.m * v.v * v.v;
-        const outputs = [{ label: 'Кинетическая энергия', value: E, unit: 'Дж', primary: true }];
-        const { n, p, eq, done } = window.CE.step;
-        return { outputs, formula: 'E = m·v²⁄2', steps: done([
-          `Дано: m = ${n(v.m)} кг, v = ${n(v.v)} м/с. Найти: E`,
-          'Формула: E = m·v²/2',
-          `Подставим: E = ${p(v.m)} кг · (${n(v.v)} м/с)² / 2 ${eq(E)} Дж`,
-        ], ['E', outputs[0]]) };
+        return { outputs: [{ label: 'Кинетическая энергия', value: E, unit: 'Дж', primary: true }], formula: 'E = m·v²⁄2', steps: [`E = ½·${F(v.m)}·${F(v.v)}² = ${F(E)} Дж`] };
       },
       explain: '<p>Кинетическая энергия движущегося тела <code>E = ½mv²</code> (джоуль). Растёт как квадрат скорости — поэтому удвоение скорости учетверяет энергию (и тормозной путь).</p>',
       faq: [

@@ -2,18 +2,8 @@
 (function () {
   // меньше единицы — без округления до d знаков: 0,001047 не должно стать 0,001
   const dg = (x, d) => Math.abs(x) < 1 ? undefined : d;
+  const F = (x, d) => window.CE.fmt(x, dg(x, d));
   const PI = Math.PI;
-  // точный вид через π: «= 36π »
-  const pi = k => k === 1 ? '= π' : window.CE.step.eqm(k, '', 'π');
-  // rows: [обозначение, выход, формула, подстановка]; given: [обозначение, число]
-  function solve(given, rows) {
-    const { n, shown, done } = window.CE.step;
-    return done([
-      `Дано: ${given.map(([s, x]) => `${s} = ${n(x)} ед.`).join(', ')} Найти: ${rows.map(r => r[0]).join(', ')}`,
-      `Формулы: ${rows.map(([s, , f]) => `${s} = ${f}`).join('; ')}`,
-      ...rows.map(([s, o, , put]) => `${s} = ${put} ${shown(o)}`),
-    ], ...rows.map(([s, o]) => [s, o]));
-  }
 
   window.CE.register('math', [
     {
@@ -26,20 +16,18 @@
         if (v.r <= 0) return { note: 'Размеры должны быть положительными.' };
         const V = 4 / 3 * PI * v.r * v.r * v.r;
         const S = 4 * PI * v.r * v.r;
-        const outputs = [
-          { label: 'Объём V', value: V, digits: dg(V, 4), unit: 'ед.³', primary: true },
-          { label: 'Площадь поверхности S', value: S, digits: dg(S, 4), unit: 'ед.²' },
-          { label: 'Диаметр', value: 2 * v.r, digits: dg(2 * v.r, 4), unit: 'ед.' },
-        ];
-        const { p } = window.CE.step, r = p(v.r);
         return {
-          outputs,
+          outputs: [
+            { label: 'Объём V', value: V, digits: dg(V, 4), unit: 'ед.³', primary: true },
+            { label: 'Площадь поверхности S', value: S, digits: dg(S, 4), unit: 'ед.²' },
+            { label: 'Диаметр', value: 2 * v.r, digits: dg(2 * v.r, 4), unit: 'ед.' },
+          ],
           formula: '<span>V = 4⁄3 · π · r³</span>',
-          steps: solve([['r', v.r]], [
-            ['V', outputs[0], '4/3·π·r³', `4/3·π·${r}³ ${pi(4 / 3 * v.r ** 3)}`],
-            ['S', outputs[1], '4·π·r²', `4·π·${r}² ${pi(4 * v.r * v.r)}`],
-            ['d', outputs[2], '2·r', `2·${r}`],
-          ]),
+          steps: [
+            'r = ' + F(v.r, 4),
+            'V = 4⁄3 · π · r³ = 4⁄3 · π · ' + F(v.r, 4) + '³ = ' + F(V, 4) + ' ед.³',
+            'S = 4 · π · r² = 4 · π · ' + F(v.r, 4) + '² = ' + F(S, 4) + ' ед.²',
+          ],
         };
       },
       explain: '<p>Шар задаётся радиусом <code>r</code>. Объём <code>V = 4⁄3·π·r³</code>, площадь поверхности (сферы) <code>S = 4πr²</code>. Единицы любые: введёте в см — объём в см³, площадь в см²; здесь подписано как «ед.³» и «ед.²».</p>',
@@ -60,20 +48,19 @@
         const V = v.a * v.a * v.a;
         const S = 6 * v.a * v.a;
         const d = v.a * Math.sqrt(3);
-        const outputs = [
-          { label: 'Объём V', value: V, digits: dg(V, 4), unit: 'ед.³', primary: true },
-          { label: 'Площадь поверхности S', value: S, digits: dg(S, 4), unit: 'ед.²' },
-          { label: 'Диагональ d', value: d, digits: dg(d, 4), unit: 'ед.' },
-        ];
-        const { p } = window.CE.step, a = p(v.a);
         return {
-          outputs,
+          outputs: [
+            { label: 'Объём V', value: V, digits: dg(V, 4), unit: 'ед.³', primary: true },
+            { label: 'Площадь поверхности S', value: S, digits: dg(S, 4), unit: 'ед.²' },
+            { label: 'Диагональ d', value: d, digits: dg(d, 4), unit: 'ед.' },
+          ],
           formula: '<span>V = a³</span>',
-          steps: solve([['a', v.a]], [
-            ['V', outputs[0], 'a³', `${a}³`],
-            ['S', outputs[1], '6·a²', `6·${a}²`],
-            ['d', outputs[2], 'a·√3', `${a}·√3`],
-          ]),
+          steps: [
+            'a = ' + F(v.a, 4),
+            'V = a³ = ' + F(v.a, 4) + '³ = ' + F(V, 4) + ' ед.³',
+            'S = 6 · a² = 6 · ' + F(v.a, 4) + '² = ' + F(S, 4) + ' ед.²',
+            'd = a · √3 = ' + F(v.a, 4) + ' · 1.7320 = ' + F(d, 4) + ' ед.',
+          ],
         };
       },
       explain: '<p>Куб — это все рёбра равной длины <code>a</code>. Объём <code>V = a³</code>, полная поверхность из 6 одинаковых граней <code>S = 6a²</code>, пространственная диагональ <code>d = a·√3</code>. Единицы нейтральны: «ед.³» и «ед.²».</p>',
@@ -94,20 +81,19 @@
         const V = PI * v.r * v.r * v.h;
         const Sbok = 2 * PI * v.r * v.h;
         const Spol = 2 * PI * v.r * (v.r + v.h);
-        const outputs = [
-          { label: 'Объём V', value: V, digits: dg(V, 4), unit: 'ед.³', primary: true },
-          { label: 'Боковая поверхность Sбок', value: Sbok, digits: dg(Sbok, 4), unit: 'ед.²' },
-          { label: 'Полная поверхность Sполн', value: Spol, digits: dg(Spol, 4), unit: 'ед.²' },
-        ];
-        const { p } = window.CE.step, r = p(v.r), h = p(v.h);
         return {
-          outputs,
+          outputs: [
+            { label: 'Объём V', value: V, digits: dg(V, 4), unit: 'ед.³', primary: true },
+            { label: 'Боковая поверхность Sбок', value: Sbok, digits: dg(Sbok, 4), unit: 'ед.²' },
+            { label: 'Полная поверхность Sполн', value: Spol, digits: dg(Spol, 4), unit: 'ед.²' },
+          ],
           formula: '<span>V = π · r² · h</span>',
-          steps: solve([['r', v.r], ['h', v.h]], [
-            ['V', outputs[0], 'π·r²·h', `π·${r}²·${h} ${pi(v.r * v.r * v.h)}`],
-            ['Sбок', outputs[1], '2·π·r·h', `2·π·${r}·${h} ${pi(2 * v.r * v.h)}`],
-            ['Sполн', outputs[2], '2·π·r·(r + h)', `2·π·${r}·(${r} + ${h}) ${pi(2 * v.r * (v.r + v.h))}`],
-          ]),
+          steps: [
+            'r = ' + F(v.r, 4) + ',  h = ' + F(v.h, 4),
+            'V = π · r² · h = π · ' + F(v.r, 4) + '² · ' + F(v.h, 4) + ' = ' + F(V, 4) + ' ед.³',
+            'Sбок = 2 · π · r · h = ' + F(Sbok, 4) + ' ед.²',
+            'Sполн = 2 · π · r · (r + h) = ' + F(Spol, 4) + ' ед.²',
+          ],
         };
       },
       explain: '<p>Цилиндр задаётся радиусом основания <code>r</code> и высотой <code>h</code>. Объём <code>V = πr²h</code> (площадь круга на высоту). Боковая поверхность — развёрнутый прямоугольник <code>Sбок = 2πr·h</code>, а полная добавляет два круга-основания: <code>Sполн = 2πr·(r+h)</code>. Единицы нейтральны: «ед.³» и «ед.²».</p>',
@@ -129,22 +115,21 @@
         const V = 1 / 3 * PI * v.r * v.r * v.h;
         const Sbok = PI * v.r * l;
         const Spol = PI * v.r * (v.r + l);
-        const outputs = [
-          { label: 'Объём V', value: V, digits: dg(V, 4), unit: 'ед.³', primary: true },
-          { label: 'Образующая l', value: l, digits: dg(l, 4), unit: 'ед.' },
-          { label: 'Боковая поверхность Sбок', value: Sbok, digits: dg(Sbok, 4), unit: 'ед.²' },
-          { label: 'Полная поверхность Sполн', value: Spol, digits: dg(Spol, 4), unit: 'ед.²' },
-        ];
-        const { p, pm, eqm } = window.CE.step, r = p(v.r), h = p(v.h);
         return {
-          outputs,
+          outputs: [
+            { label: 'Объём V', value: V, digits: dg(V, 4), unit: 'ед.³', primary: true },
+            { label: 'Образующая l', value: l, digits: dg(l, 4), unit: 'ед.' },
+            { label: 'Боковая поверхность Sбок', value: Sbok, digits: dg(Sbok, 4), unit: 'ед.²' },
+            { label: 'Полная поверхность Sполн', value: Spol, digits: dg(Spol, 4), unit: 'ед.²' },
+          ],
           formula: '<span>V = 1⁄3 · π · r² · h</span>',
-          steps: solve([['r', v.r], ['h', v.h]], [
-            ['l', outputs[1], '√(r² + h²)', `√(${r}² + ${h}²) ${eqm(v.r * v.r + v.h * v.h, '√')}`],
-            ['V', outputs[0], '1/3·π·r²·h', `1/3·π·${r}²·${h} ${pi(v.r * v.r * v.h / 3)}`],
-            ['Sбок', outputs[2], 'π·r·l', `π·${r}·${pm(l)} ${pi(v.r * l)}`],
-            ['Sполн', outputs[3], 'π·r·(r + l)', `π·${r}·(${r} + ${pm(l)}) ${pi(v.r * (v.r + l))}`],
-          ]),
+          steps: [
+            'r = ' + F(v.r, 4) + ',  h = ' + F(v.h, 4),
+            'l = √(r² + h²) = √(' + F(v.r, 4) + '² + ' + F(v.h, 4) + '²) = ' + F(l, 4) + ' ед.',
+            'V = 1⁄3 · π · r² · h = ' + F(V, 4) + ' ед.³',
+            'Sбок = π · r · l = ' + F(Sbok, 4) + ' ед.²',
+            'Sполн = π · r · (r + l) = ' + F(Spol, 4) + ' ед.²',
+          ],
         };
       },
       explain: '<p>Конус задаётся радиусом основания <code>r</code> и высотой <code>h</code>. Сначала находим образующую (наклонную сторону) по теореме Пифагора <code>l = √(r²+h²)</code>. Объём — треть от цилиндра той же высоты: <code>V = 1⁄3·πr²h</code>. Боковая поверхность <code>Sбок = πr·l</code>, полная добавляет основание: <code>Sполн = πr·(r+l)</code>. Единицы нейтральны: «ед.³» и «ед.²».</p>',
@@ -165,20 +150,19 @@
         const V = v.a * v.b * v.c;
         const S = 2 * (v.a * v.b + v.b * v.c + v.a * v.c);
         const d = Math.sqrt(v.a * v.a + v.b * v.b + v.c * v.c);
-        const outputs = [
-          { label: 'Объём V', value: V, digits: dg(V, 4), unit: 'ед.³', primary: true },
-          { label: 'Площадь поверхности S', value: S, digits: dg(S, 4), unit: 'ед.²' },
-          { label: 'Диагональ d', value: d, digits: dg(d, 4), unit: 'ед.' },
-        ];
-        const { p, eqm } = window.CE.step, a = p(v.a), b = p(v.b), c = p(v.c);
         return {
-          outputs,
+          outputs: [
+            { label: 'Объём V', value: V, digits: dg(V, 4), unit: 'ед.³', primary: true },
+            { label: 'Площадь поверхности S', value: S, digits: dg(S, 4), unit: 'ед.²' },
+            { label: 'Диагональ d', value: d, digits: dg(d, 4), unit: 'ед.' },
+          ],
           formula: '<span>V = a · b · c</span>',
-          steps: solve([['a', v.a], ['b', v.b], ['c', v.c]], [
-            ['V', outputs[0], 'a·b·c', `${a}·${b}·${c}`],
-            ['S', outputs[1], '2·(a·b + b·c + a·c)', `2·(${a}·${b} + ${b}·${c} + ${a}·${c})`],
-            ['d', outputs[2], '√(a² + b² + c²)', `√(${a}² + ${b}² + ${c}²) ${eqm(v.a * v.a + v.b * v.b + v.c * v.c, '√')}`],
-          ]),
+          steps: [
+            'a = ' + F(v.a, 4) + ',  b = ' + F(v.b, 4) + ',  c = ' + F(v.c, 4),
+            'V = a · b · c = ' + F(V, 4) + ' ед.³',
+            'S = 2 · (a·b + b·c + a·c) = ' + F(S, 4) + ' ед.²',
+            'd = √(a² + b² + c²) = ' + F(d, 4) + ' ед.',
+          ],
         };
       },
       explain: '<p>Прямоугольный параллелепипед (коробка) задаётся тремя измерениями <code>a</code>, <code>b</code>, <code>c</code>. Объём <code>V = a·b·c</code>. Поверхность — три пары противоположных граней: <code>S = 2(ab + bc + ac)</code>. Пространственная диагональ <code>d = √(a²+b²+c²)</code>. Единицы нейтральны: «ед.³» и «ед.²».</p>',
@@ -200,22 +184,21 @@
         const m = Math.sqrt(v.h * v.h + (v.a / 2) * (v.a / 2));
         const Sbok = 2 * v.a * m;
         const Spol = v.a * v.a + 2 * v.a * m;
-        const outputs = [
-          { label: 'Объём V', value: V, digits: dg(V, 4), unit: 'ед.³', primary: true },
-          { label: 'Апофема m', value: m, digits: dg(m, 4), unit: 'ед.' },
-          { label: 'Боковая поверхность Sбок', value: Sbok, digits: dg(Sbok, 4), unit: 'ед.²' },
-          { label: 'Полная поверхность Sполн', value: Spol, digits: dg(Spol, 4), unit: 'ед.²' },
-        ];
-        const { p, pm, eqm } = window.CE.step, a = p(v.a), h = p(v.h);
         return {
-          outputs,
+          outputs: [
+            { label: 'Объём V', value: V, digits: dg(V, 4), unit: 'ед.³', primary: true },
+            { label: 'Апофема m', value: m, digits: dg(m, 4), unit: 'ед.' },
+            { label: 'Боковая поверхность Sбок', value: Sbok, digits: dg(Sbok, 4), unit: 'ед.²' },
+            { label: 'Полная поверхность Sполн', value: Spol, digits: dg(Spol, 4), unit: 'ед.²' },
+          ],
           formula: '<span>V = a² · h ⁄ 3</span>',
-          steps: solve([['a', v.a], ['h', v.h]], [
-            ['V', outputs[0], 'a²·h/3', `${a}²·${h}/3`],
-            ['m', outputs[1], '√(h² + (a/2)²)', `√(${h}² + (${a}/2)²) ${eqm(v.h * v.h + v.a * v.a / 4, '√')}`],
-            ['Sбок', outputs[2], '2·a·m', `2·${a}·${pm(m)}`],
-            ['Sполн', outputs[3], 'a² + 2·a·m', `${a}² + 2·${a}·${pm(m)}`],
-          ]),
+          steps: [
+            'a = ' + F(v.a, 4) + ',  h = ' + F(v.h, 4),
+            'V = a² · h ⁄ 3 = ' + F(v.a, 4) + '² · ' + F(v.h, 4) + ' ⁄ 3 = ' + F(V, 4) + ' ед.³',
+            'm = √(h² + (a⁄2)²) = √(' + F(v.h, 4) + '² + ' + F(v.a / 2, 4) + '²) = ' + F(m, 4) + ' ед.',
+            'Sбок = 2 · a · m = ' + F(Sbok, 4) + ' ед.²',
+            'Sполн = a² + 2 · a · m = ' + F(Spol, 4) + ' ед.²',
+          ],
         };
       },
       explain: '<p>Здесь рассматривается правильная пирамида с квадратом в основании (сторона <code>a</code>) и высотой <code>h</code>. Объём — треть от призмы той же высоты: <code>V = a²·h⁄3</code>. Апофема (высота боковой грани) <code>m = √(h² + (a⁄2)²)</code>. Боковая поверхность из 4 одинаковых треугольников <code>Sбок = 2·a·m</code>, полная добавляет квадрат основания: <code>Sполн = a² + 2·a·m</code>. Единицы нейтральны: «ед.³» и «ед.²».</p>',

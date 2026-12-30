@@ -408,7 +408,6 @@
         const { eq, pm, cut, done } = window.CE.step;
         const prod = k => k < 2 ? '' : ` = ${cut(Array.from({ length: k }, (_, i) => i + 1), '·', 8)}`;
         const row = k => `${k}!${prod(k)} ${eq(fact(k))}`;
-        const near = [];                             // ответы, где деление факториалов в double промахнулось мимо целого
         const steps = [`Дано: n = ${n}` + (Number.isNaN(v.r) ? '. Найти: n!' : `, r = ${v.r}. Найти: n!, C(n,r), A(n,r)`),
           'Формулы: n! = 1·2·…·n (0! = 1)' + (Number.isNaN(v.r) ? '' : '; C(n,r) = n!/(r!·(n − r)!); A(n,r) = n!/(n − r)!'),
           `Факториал: ${row(n)}`];
@@ -417,23 +416,11 @@
           if (r < 0 || r > n) return { error: 'Нужно 0 ≤ r ≤ n.' };
           out.push({ label: `C(n,r) — сочетания`, value: fact(n) / (fact(r) * fact(n - r)), primary: true });
           out.push({ label: `A(n,r) — размещения`, value: fact(n) / fact(n - r), primary: true });
-          // n! до 18! показывается точно; дальше — округлённо, поэтому дробь сокращаем: 52!/47! = 52·51·50·49·48
-          const full = n <= 18, q = Math.min(r, n - r);
-          let A = BigInt(1), rf = BigInt(1);         // точные целые — только для выбора «=» или «≈»
-          for (let i = 0; i < r; i++) { A *= BigInt(n - i); rf *= BigInt(i + 1); }
-          const val = (o, name, exact) => {
-            if (Math.round(o.value) === Number(exact)) return eq(o.value);
-            near.push(name);
-            return eq(o.value).replace('=', '≈');
-          };
-          const top = k => cut(Array.from({ length: k }, (_, i) => n - i), '·', 9);
           steps.push(`r! = ${row(r)}; (n − r)! = (${n} − ${r})! = ${row(n - r)}`,
-            `C(${n},${r}) = ${n}!/(${r}!·${n - r}!)${full ? ` = ${pm(fact(n))}/(${pm(fact(r))}·${pm(fact(n - r))})` : q ? ` = ${top(q)}${q > 1 ? `/${q}!` : ''}` : ''} ${val(out[1], 'C(n,r)', A / rf)}`,
-            `A(${n},${r}) = ${n}!/${n - r}!${full ? ` = ${pm(fact(n))}/${pm(fact(n - r))}` : r ? ` = ${top(r)}` : ''} ${val(out[2], 'A(n,r)', A)}`);
+            `C(${n},${r}) = ${n}!/(${r}!·${n - r}!) = ${pm(fact(n))}/(${pm(fact(r))}·${pm(fact(n - r))}) ${eq(out[1].value)}`,
+            `A(${n},${r}) = ${n}!/${n - r}! = ${pm(fact(n))}/${pm(fact(n - r))} ${eq(out[2].value)}`);
         }
-        const solved = done(steps, ...out.map((o, i) => [['n!', 'C(n,r)', 'A(n,r)'][i], o]));
-        if (solved) for (const s of near) solved.push(solved.pop().replace(s + ' =', s + ' ≈'));
-        return { outputs: out, formula: 'C(n,r)=n!⁄(r!(n−r)!),&nbsp; A(n,r)=n!⁄(n−r)!', steps: solved };
+        return { outputs: out, formula: 'C(n,r)=n!⁄(r!(n−r)!),&nbsp; A(n,r)=n!⁄(n−r)!', steps: done(steps, ...out.map((o, i) => [['n!', 'C(n,r)', 'A(n,r)'][i], o])) };
       },
       explain: '<p>Сочетания <code>C(n,r)</code> — выбор без учёта порядка, размещения <code>A(n,r)</code> — с учётом порядка. Факториал <code>n!</code> — число перестановок.</p>',
       faq: [
