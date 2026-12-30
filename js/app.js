@@ -206,7 +206,7 @@ function CE_boot() {
       el('h1', null, 'Calculate ', el('em', null, 'Everything')),
       el('p', { class: 'lead' },
         'Калькуляторы на все случаи жизни. Физика · математика · экономика · статистика. ' +
-        'С формулами и пояснениями, а в физике, математике и статистике — с решением по шагам.'),
+        'Формула, пошаговое решение и пояснение к каждому.'),
       (function () {
         const box = el('div', { class: 'searchbox' });
         const inp = el('input', { type: 'search', id: 'q', placeholder: '🔎  Поиск калькулятора: «закон ома», «ипотека», «z-score»…', autocomplete: 'off' });

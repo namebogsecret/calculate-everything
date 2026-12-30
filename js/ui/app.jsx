@@ -277,7 +277,7 @@ function TutorCTA({cat}){
 function AppFooter(){
   return (
     <footer className="app-foot">
-      <p>Calculate Everything · бесплатные калькуляторы с формулами и пояснениями.</p>
+      <p>Calculate Everything · формула и пошаговое решение к каждому расчёту.</p>
       <p>Физику и математику ведёт <a href="https://t.me/VladimirPodlevskikh" target="_blank" rel="noopener">Владимир</a> — МГУ, IB/AP/SAT, 23 года.</p>
       <p>Готовишься к экзаменам? <a href="https://calc.podlevskikh.com/" target="_blank" rel="noopener">Калькулятор баллов ЕГЭ и ОГЭ ↗</a></p>
       <p className="foot-dom"><a href="https://calculators.podlevskikh.com/">calculators.podlevskikh.com</a></p>
@@ -551,7 +551,7 @@ function HomeD({nav, favs, toggleFav, recents, cats}){
   return (
     <>
       <h1 className="dt-h1">Калькуляторы для учёбы и экзаменов</h1>
-      <p className="dt-lead">Школа · физика · математика · химия · статистика — с формулами и решением по шагам на ваших числах. Бытовые, финансовые, IT и другие — во вкладке «Все калькуляторы».</p>
+      <p className="dt-lead">Школа · физика · математика · химия · статистика — с формулой и пошаговым решением к каждому. Бытовые, финансовые, IT и другие — во вкладке «Все калькуляторы».</p>
       { recentCalcs.length>0 && <><div className="sec"><h2>Недавние</h2></div><CardGrid calcs={recentCalcs} nav={nav} favs={favs} toggleFav={toggleFav}/></> }
       <SectionsD cats={cats} nav={nav} favs={favs} toggleFav={toggleFav}/>
     </>
