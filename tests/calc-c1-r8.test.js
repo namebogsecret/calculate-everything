@@ -268,6 +268,11 @@ test('R8 нормальное распределение: formula с одной 
 test('R8 биномиальная: малый хвост P(X ≥ k) — суммой, а не через 1 − 1', () => {
   // 10 испытаний, p = 0,1: P(8) = 45·10⁻⁸·0,81; P(9) = 9·10⁻⁹; P(10) = 10⁻¹⁰
   has('binomial', { n: 10, k: 8, p: 0.1 }, 'P(X ≥ 8) = P(8) + … + P(10) = (3,645·10⁻⁷) + (9·10⁻⁹) + (1·10⁻¹⁰) = 3,736·10⁻⁷');
+  // ничья при округлении (1/64 = 0,015625) не должна убирать строку
+  for (let n = 1; n <= 12; n++) for (let k = 0; k <= n; k++) {
+    const r = run('binomial', { n, k, p: 0.5 }), shown = norm(r.outputs[2].value);
+    assert.ok(r.steps.map(norm).some(s => s.startsWith(`P(X ≥ ${k}) = `) && s.endsWith(' ' + shown)), `n=${n} k=${k}: нет P(X ≥ k) … ${shown}\n${r.steps.join('\n')}`);
+  }
   has('binomial', { n: 5, k: 5, p: 0.5 }, 'P(X ≥ 5) = P(X = 5) = 0,03125');
   assert.ok(check('binomial', { n: 100, k: 30, p: 0.15 }).split('P(X ≥ 30)')[1].includes('…'));
   assert.doesNotMatch(check('binomial', { n: 20, k: 15, p: 0.3 }), /1 − 1 /);

@@ -348,7 +348,8 @@
         const sum = (from, to) => cut(Array.from({ length: to - from + 1 }, (_, j) => pm(pmf(from + j))), ' + ', 10);
         let cumGe = 0; for (let j = n; j >= k; j--) cumGe += pmf(j);
         // хвост порядка погрешности double на карточке неточен — такой строки в решении нет
-        const geOk = r(cumGe, 5) === r(outputs[2].value, 5);
+        const ge = outputs[2].value, geOk = Math.abs(ge - cumGe) <= 1e-5 * cumGe;
+        const geEq = eq(r(cumGe, 5) === r(ge, 5) ? cumGe : ge, 5); // при округлении «пополам» — как на карточке
         const pq = [v.p ** k, (1 - v.p) ** (n - k)];
         const sure = v.p === 0 || v.p === 1;         // исход предрешён, складывать нечего
         const tiny = pq.includes(0) && exact > 0;    // степень меньше наименьшего double: оставляем её степенью
@@ -360,7 +361,7 @@
           !tiny && `pᵏ = ${pows[0]} ${eqm(pq[0])}; (1 − p)ⁿ⁻ᵏ = ${pows[1]} ${eqm(pq[1])}`,
           `Подставим: P(X = ${k}) = ${pm(Number(C))} · ${tiny ? pows.join(' · ') : pq.map(pm).join(' · ')} ${eq(exact, 5)}`,
           !sure && (k > 0 ? `P(X ≤ ${k}) = P(0) + … + P(${k}) = ${sum(0, k)} ${eq(cumLe, 5)}` : `P(X ≤ 0) = P(X = 0) ${eq(cumLe, 5)}`),
-          !sure && geOk && (k < n ? `P(X ≥ ${k}) = P(${k}) + … + P(${n}) = ${sum(k, n)} ${eq(cumGe, 5)}` : `P(X ≥ ${n}) = P(X = ${n}) ${eq(cumGe, 5)}`),
+          !sure && geOk && (k < n ? `P(X ≥ ${k}) = P(${k}) + … + P(${n}) = ${sum(k, n)} ${geEq}` : `P(X ≥ ${n}) = P(X = ${n}) ${geEq}`),
           `E[X] = n·p = ${n}·${p(v.p)} ${eq(n * v.p, 3)}`,
         ].filter(Boolean), [`P(X = ${k})`, outputs[0]]);
         return { outputs, steps, formula: 'P(X=k) = C(n,k)·pᵏ·(1−p)ⁿ⁻ᵏ' };
