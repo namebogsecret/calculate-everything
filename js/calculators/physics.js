@@ -32,23 +32,6 @@
     return { missing: m, value: value || 0 };
   }
 
-  // Решение для a = b·c. u — [обозначение, единица]; div — в учебнике формула записана как b = a ⁄ c
-  function steps3(r, v, ka, kb, kc, u, out, div) {
-    const { n, p, eq } = window.CE.step, m = r.missing, s = k => u[k][0], un = k => u[k][1];
-    const given = [ka, kb, kc].filter(k => k !== m);
-    const den = m === kb ? kc : kb;
-    const part = k => { const t = `${p(v[k])} ${un(k)}`; return un(k).includes('/') ? `(${t})` : t; }; // дробь в единице не слипается с делением
-    const main = div ? `${s(kb)} = ${s(ka)} / ${s(kc)}` : `${s(ka)} = ${s(kb)} · ${s(kc)}`;
-    const expr = m === ka ? `${s(ka)} = ${s(kb)} · ${s(kc)}` : `${s(m)} = ${s(ka)} / ${s(den)}`;
-    const put = m === ka ? `${p(v[kb])} ${un(kb)} · ${p(v[kc])} ${un(kc)}` : `${part(ka)} / ${part(den)}`;
-    return window.CE.step.done([
-      `Дано: ${given.map(k => `${s(k)} = ${n(v[k])} ${un(k)}`).join(', ')}. Найти: ${s(m)}`,
-      `Формула: ${main}`,
-      expr === main ? `Искомая величина ${s(m)} в формуле уже выражена` : `Выразим искомую величину: ${expr}`,
-      `Подставим: ${s(m)} = ${put} ${eq(r.value)} ${un(m)}`,
-    ], [s(m), out]);
-  }
-
   window.CE.register('physics', [
     {
       id: 'ohms-law', title: 'Закон Ома', title_en: "Ohm's Law",
@@ -69,11 +52,9 @@
         });
         if (!r.missing) return r.res;
         const lbl = { V: ['Напряжение V', 'В'], I: ['Сила тока I', 'А'], R: ['Сопротивление R', 'Ом'] }[r.missing];
-        const outputs = [{ label: lbl[0], value: r.value, unit: lbl[1], primary: true }];
         return {
-          outputs,
+          outputs: [{ label: lbl[0], value: r.value, unit: lbl[1], primary: true }],
           formula: 'V = I · R',
-          steps: steps3(r, v, 'V', 'I', 'R', { V: ['V', 'В'], I: ['I', 'А'], R: ['R', 'Ом'] }, outputs[0]),
         };
       },
       explain: '<p>Закон Ома связывает напряжение <code>V</code> (вольт), силу тока <code>I</code> (ампер) и сопротивление <code>R</code> (ом): <code>V = I·R</code>. Базовая формула школьной и вузовской электротехники, постоянно встречается в ЕГЭ, IB и AP Physics.</p>',
@@ -97,8 +78,7 @@
         const r = solve3(v, 'P', 'V', 'I', { names: { P: 'Мощность', V: 'Напряжение', I: 'Сила тока' } });
         if (!r.missing) return r.res;
         const lbl = { P: ['Мощность P', 'Вт'], V: ['Напряжение V', 'В'], I: ['Сила тока I', 'А'] }[r.missing];
-        const outputs = [{ label: lbl[0], value: r.value, unit: lbl[1], primary: true }];
-        return { outputs, formula: 'P = V · I', steps: steps3(r, v, 'P', 'V', 'I', { P: ['P', 'Вт'], V: ['V', 'В'], I: ['I', 'А'] }, outputs[0]) };
+        return { outputs: [{ label: lbl[0], value: r.value, unit: lbl[1], primary: true }], formula: 'P = V · I' };
       },
       explain: '<p>Электрическая мощность <code>P = V·I</code> (ватт). Также <code>P = I²·R = V²/R</code>.</p>',
       faq: [
@@ -121,8 +101,7 @@
         const r = solve3(v, 'F', 'm', 'a', { names: { F: 'Сила', m: 'Масса', a: 'Ускорение' }, nonneg: ['m'] });
         if (!r.missing) return r.res;
         const lbl = { F: ['Сила F', 'Н'], m: ['Масса m', 'кг'], a: ['Ускорение a', 'м/с²'] }[r.missing];
-        const outputs = [{ label: lbl[0], value: r.value, unit: lbl[1], primary: true }];
-        return { outputs, formula: 'F = m · a', steps: steps3(r, v, 'F', 'm', 'a', { F: ['F', 'Н'], m: ['m', 'кг'], a: ['a', 'м/с²'] }, outputs[0]) };
+        return { outputs: [{ label: lbl[0], value: r.value, unit: lbl[1], primary: true }], formula: 'F = m · a' };
       },
       explain: '<p>Второй закон Ньютона: равнодействующая сила равна произведению массы на ускорение, <code>F = m·a</code>. 1 Н = 1 кг·м/с².</p>',
       faq: [
@@ -224,24 +203,13 @@
         let R = v.v0 * v.v0 * Math.sin(2 * r) / v.g;
         if (Math.abs(R) < 1e-9 * (v.v0 * v.v0 / v.g + 1)) R = 0; // sin(180°) в плавающей точке ≈ 1e-16
         const H = (v.v0 * Math.sin(r)) ** 2 / (2 * v.g);
-        const outputs = [
-          { label: 'Дальность R', value: R, unit: 'м', primary: true },
-          { label: 'Макс. высота H', value: H, unit: 'м' },
-          { label: 'Время полёта T', value: T, unit: 'с' },
-        ];
-        const { n, p, pm, eq, eqm, done } = window.CE.step;
-        const V0 = `${p(v.v0)} м/с`, G = `(${n(v.g)} м/с²)`, sin1 = Math.sin(r), sin2 = window.CE.snap(Math.sin(2 * r), 1);
         return {
-          outputs,
+          outputs: [
+            { label: 'Дальность R', value: R, unit: 'м', primary: true },
+            { label: 'Макс. высота H', value: H, unit: 'м' },
+            { label: 'Время полёта T', value: T, unit: 'с' },
+          ],
           formula: 'R = v₀²·sin(2α)⁄g&nbsp;&nbsp;|&nbsp;&nbsp;H = (v₀·sinα)²⁄(2g)',
-          steps: done([
-            `Дано: v₀ = ${n(v.v0)} м/с, α = ${n(v.ang)}°, g = ${n(v.g)} м/с². Найти: R, H, T`,
-            `Формулы: T = 2·v₀·sin α / g; R = v₀²·sin 2α / g; H = (v₀·sin α)² / (2g)`,
-            `Синусы: sin α = sin ${n(v.ang)}° ${eqm(sin1)}; sin 2α = sin(2·${n(v.ang)}°) ${eqm(sin2)}`,
-            `R = (${V0})² · ${pm(sin2)} / ${G} ${eq(R)} м`,
-            `H = (${V0} · ${pm(sin1)})² / (2 · ${n(v.g)} м/с²) ${eq(H)} м`,
-            `T = 2 · ${V0} · ${pm(sin1)} / ${G} ${eq(T)} с`,
-          ], ['R', outputs[0]], ['H', outputs[1]], ['T', outputs[2]]),
         };
       },
       explain: '<p>Снаряд брошен со скоростью <code>v₀</code> под углом <code>α</code> с уровня земли. Максимальная дальность — при 45°. Не учитывается сопротивление воздуха.</p>',
@@ -287,16 +255,7 @@
         if ([v.m, v.h, v.g].some(Number.isNaN)) return { note: 'Введите массу и высоту.' };
         if (v.m < 0) return { error: 'Масса не может быть отрицательной.' };
         const E = v.m * v.g * v.h;
-        const outputs = [{ label: 'Потенциальная энергия', value: E, unit: 'Дж', primary: true }];
-        const { n, p, eq, done } = window.CE.step;
-        return {
-          outputs, formula: 'E = m·g·h',
-          steps: done([
-            `Дано: m = ${n(v.m)} кг, h = ${n(v.h)} м, g = ${n(v.g)} м/с². Найти: E`,
-            'Формула (искомая E уже выражена): E = m·g·h',
-            `Подставим: E = ${p(v.m)} кг · ${p(v.g)} м/с² · ${p(v.h)} м ${eq(E)} Дж`,
-          ], ['E', outputs[0]]),
-        };
+        return { outputs: [{ label: 'Потенциальная энергия', value: E, unit: 'Дж', primary: true }], formula: 'E = m·g·h' };
       },
       explain: '<p>Гравитационная потенциальная энергия <code>E = mgh</code> относительно выбранного нулевого уровня.</p>',
       faq: [
@@ -319,8 +278,7 @@
         const r = solve3(v, 'm', 'rho', 'V', { names: { m: 'Масса', rho: 'Плотность', V: 'Объём' }, nonneg: ['m', 'rho', 'V'] });  // m = rho * V
         if (!r.missing) return r.res;
         const lbl = { m: ['Масса m', 'кг'], rho: ['Плотность ρ', 'кг/м³'], V: ['Объём V', 'м³'] }[r.missing];
-        const outputs = [{ label: lbl[0], value: r.value, unit: lbl[1], primary: true }];
-        return { outputs, formula: 'ρ = m ⁄ V', steps: steps3(r, v, 'm', 'rho', 'V', { m: ['m', 'кг'], rho: ['ρ', 'кг/м³'], V: ['V', 'м³'] }, outputs[0], true) };
+        return { outputs: [{ label: lbl[0], value: r.value, unit: lbl[1], primary: true }], formula: 'ρ = m ⁄ V' };
       },
       explain: '<p>Плотность <code>ρ = m/V</code>. Вода ≈ 1000 кг/м³, воздух ≈ 1.2 кг/м³.</p>',
       faq: [
@@ -343,8 +301,7 @@
         const r = solve3(v, 'F', 'P', 'A', { names: { F: 'Сила', P: 'Давление', A: 'Площадь' }, nonneg: ['A'] }); // F = P * A
         if (!r.missing) return r.res;
         const lbl = { F: ['Сила F', 'Н'], P: ['Давление P', 'Па'], A: ['Площадь A', 'м²'] }[r.missing];
-        const outputs = [{ label: lbl[0], value: r.value, unit: lbl[1], primary: true }];
-        return { outputs, formula: 'P = F ⁄ A', steps: steps3(r, v, 'F', 'P', 'A', { F: ['F', 'Н'], P: ['P', 'Па'], A: ['A', 'м²'] }, outputs[0], true) };
+        return { outputs: [{ label: lbl[0], value: r.value, unit: lbl[1], primary: true }], formula: 'P = F ⁄ A' };
       },
       explain: '<p>Давление <code>P = F/A</code> (паскаль = Н/м²). Атмосферное ≈ 101 325 Па.</p>',
       faq: [
@@ -367,8 +324,7 @@
         const r = solve3(v, 'v', 'f', 'lam', { names: { v: 'Скорость волны', f: 'Частота', lam: 'Длина волны' }, nonneg: ['f', 'lam'] }); // v = f * lam
         if (!r.missing) return r.res;
         const lbl = { v: ['Скорость v', 'м/с'], f: ['Частота f', 'Гц'], lam: ['Длина волны λ', 'м'] }[r.missing];
-        const outputs = [{ label: lbl[0], value: r.value, unit: lbl[1], primary: true }];
-        return { outputs, formula: 'v = f · λ', steps: steps3(r, v, 'v', 'f', 'lam', { v: ['v', 'м/с'], f: ['f', 'Гц'], lam: ['λ', 'м'] }, outputs[0]) };
+        return { outputs: [{ label: lbl[0], value: r.value, unit: lbl[1], primary: true }], formula: 'v = f · λ' };
       },
       explain: '<p>Для любой волны скорость = частота × длина волны: <code>v = f·λ</code>. Скорость света c ≈ 3·10⁸ м/с, звука в воздухе ≈ 343 м/с.</p>',
       faq: [
@@ -395,31 +351,16 @@
         const kind = (M, di) => M < 0
           ? 'M&lt;0 — изображение перевёрнутое и ' + (di > 0 ? 'действительное' : 'мнимое') + '.'
           : 'M&gt;0 — изображение прямое и ' + (di < 0 ? 'мнимое' : 'действительное') + '.';
-        // 1⁄x = 1⁄a ± 1⁄b → x = a·b ⁄ (сумма или разность); ka, kb — известные величины
-        const { n, p, eq, done } = window.CE.step, S = { d0: 'd₀', di: 'dᵢ', f: 'f' };
-        const steps = (x, ka, kb, sgn, outputs, d0, di) => {
-          const s = S[x], [a, b] = [v[ka], v[kb]], minus = sgn === '−';
-          return done([
-            `Дано: ${S[ka]} = ${n(a)} м, ${S[kb]} = ${n(b)} м. Найти: ${s} и увеличение M`,
-            'Формула тонкой линзы: 1/f = 1/d₀ + 1/dᵢ; увеличение M = −dᵢ/d₀',
-            `Выразим искомую величину: 1/${s} = 1/${S[ka]} ${sgn} 1/${S[kb]} → ${s} = ${S[ka]}·${S[kb]} / (${minus ? S[kb] + ' − ' + S[ka] : S[ka] + ' + ' + S[kb]})`,
-            `Подставим: ${s} = ${p(a)} м · ${p(b)} м / (${minus ? p(b) + ' м − ' + p(a) : p(a) + ' м + ' + p(b)} м) ${eq(outputs[0].value)} м`,
-            `M = −dᵢ/d₀ = −${di} / ${d0} ${eq(outputs[1].value)}`,
-          ], [s, outputs[0]], ['M', outputs[1]]);
-        };
-        const calc = x => { const t = window.CE.step.r(x); return /^-|·/.test(t) ? `(${t})` : t; };
         if (Number.isNaN(v.f)) {
           const f = 1 / (1 / v.d0 + 1 / v.di);
           if (!Number.isFinite(f)) return { error: 'При dᵢ = −d₀ оптическая сила равна нулю: конечного фокусного расстояния нет.' };
-          const outputs = [{ label: 'Фокусное расстояние f', value: f, unit: 'м', primary: true }, { label: 'Увеличение M', value: -v.di / v.d0 }];
-          return { outputs, formula, steps: steps('f', 'd0', 'di', '+', outputs, p(v.d0), p(v.di)) };
+          return { outputs: [{ label: 'Фокусное расстояние f', value: f, unit: 'м', primary: true }, { label: 'Увеличение M', value: -v.di / v.d0 }], formula };
         }
         if (Number.isNaN(v.d0)) {
           const d0 = 1 / (1 / v.f - 1 / v.di);
           if (!Number.isFinite(d0)) return { error: 'Изображение ровно в фокусе (dᵢ = f): лучи пришли параллельным пучком, предмет находится на бесконечности.' };
           const M = -v.di / d0;
-          const outputs = [{ label: 'Расстояние до предмета d₀', value: d0, unit: 'м', primary: true }, { label: 'Увеличение M', value: M }];
-          return { outputs, formula, steps: steps('d0', 'f', 'di', '−', outputs, calc(d0), p(v.di)), note: (d0 < 0 ? 'd₀&lt;0 — мнимый предмет (сходящийся пучок). ' : '') + kind(M, v.di) };
+          return { outputs: [{ label: 'Расстояние до предмета d₀', value: d0, unit: 'м', primary: true }, { label: 'Увеличение M', value: M }], formula, note: (d0 < 0 ? 'd₀&lt;0 — мнимый предмет (сходящийся пучок). ' : '') + kind(M, v.di) };
         }
         const di = 1 / (1 / v.f - 1 / v.d0);
         // предмет ровно в фокусе (d₀ = f): лучи после линзы идут параллельно, изображения
@@ -428,8 +369,7 @@
           error: 'Предмет стоит ровно в фокусе (d₀ = f): после линзы лучи идут параллельно, изображение уходит на бесконечность и не образуется. Сдвиньте предмет ближе или дальше фокуса.',
         };
         const M = -di / v.d0;
-        const outputs = [{ label: 'Расстояние до изображения dᵢ', value: di, unit: 'м', primary: true }, { label: 'Увеличение M', value: M }];
-        return { outputs, formula, steps: steps('di', 'f', 'd0', '−', outputs, p(v.d0), calc(di)), note: kind(M, di) };
+        return { outputs: [{ label: 'Расстояние до изображения dᵢ', value: di, unit: 'м', primary: true }, { label: 'Увеличение M', value: M }], formula, note: kind(M, di) };
       },
       explain: '<p>Формула тонкой линзы <code>1/f = 1/d₀ + 1/dᵢ</code>. Увеличение <code>M = −dᵢ/d₀</code>. Для собирающей линзы f&gt;0, для рассеивающей f&lt;0.</p>',
       faq: [
