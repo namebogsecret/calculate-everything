@@ -174,7 +174,7 @@
         const x = haveA ? v.a : v.b; // задана одна граница — любая из двух
         const pLess = normCdf(z(x));
         const outputs = [{ label: `P(X < ${F(x)})`, value: pLess, digits: 4, primary: true }, { label: `P(X > ${F(x)})`, value: normCdf(-z(x)), digits: 4, primary: true }];
-        return { outputs, formula: 'P(X<x) = Φ((x−μ)⁄σ)', steps: done([
+        return { outputs, formula: 'P(X &lt; x) = Φ((x−μ)⁄σ)', steps: done([
           `Дано: ${dist}, граница x = ${n(x)}. Найти: P(X &lt; x) и P(X &gt; x)`,
           'Формулы: z = (x − μ)/σ; P(X &lt; x) = Φ(z); P(X &gt; x) = 1 − Φ(z) = Φ(−z)',
           zRow('z', x),
@@ -342,10 +342,13 @@
         const exact = pmf(k);
         let cumLe = 0; for (let j = 0; j <= k; j++) cumLe += pmf(j);
         const outputs = [{ label: `P(X = ${k})`, value: exact, digits: 5, primary: true }, { label: `P(X ≤ ${k})`, value: cumLe, digits: 5 }, { label: `P(X ≥ ${k})`, value: 1 - cumLe + exact, digits: 5 }, { label: 'Мат. ожидание E[X]', value: n * v.p, digits: 3 }];
-        const { n: num, p, pm, eq, eqm, cut, done } = window.CE.step;
+        const { n: num, p, pm, eq, eqm, cut, r, done } = window.CE.step;
         let C = BigInt(1);                           // C(n,k) точно, без переполнения
         for (let i = 1; i <= k; i++) C = C * BigInt(n - k + i) / BigInt(i);
-        const sum = cut(Array.from({ length: k + 1 }, (_, j) => pm(pmf(j))), ' + ', 10);
+        const sum = (from, to) => cut(Array.from({ length: to - from + 1 }, (_, j) => pm(pmf(from + j))), ' + ', 10);
+        let cumGe = 0; for (let j = n; j >= k; j--) cumGe += pmf(j);
+        // хвост порядка погрешности double на карточке неточен — такой строки в решении нет
+        const geOk = r(cumGe, 5) === r(outputs[2].value, 5);
         const pq = [v.p ** k, (1 - v.p) ** (n - k)];
         const sure = v.p === 0 || v.p === 1;         // исход предрешён, складывать нечего
         const tiny = pq.includes(0) && exact > 0;    // степень меньше наименьшего double: оставляем её степенью
@@ -356,8 +359,8 @@
           `C(${n},${k}) = ${n}!/(${k}!·${n - k}!) ${eqm(Number(C))}`,
           !tiny && `pᵏ = ${pows[0]} ${eqm(pq[0])}; (1 − p)ⁿ⁻ᵏ = ${pows[1]} ${eqm(pq[1])}`,
           `Подставим: P(X = ${k}) = ${pm(Number(C))} · ${tiny ? pows.join(' · ') : pq.map(pm).join(' · ')} ${eq(exact, 5)}`,
-          !sure && (k > 0 ? `P(X ≤ ${k}) = P(0) + … + P(${k}) = ${sum} ${eq(cumLe, 5)}` : `P(X ≤ 0) = P(X = 0) ${eq(cumLe, 5)}`),
-          !sure && outputs[2].value > 1e-12 && `P(X ≥ ${k}) = 1 − P(X ≤ ${k}) + P(X = ${k}) = 1 − ${pm(cumLe)} + ${pm(exact)} ${eq(outputs[2].value, 5)}`,
+          !sure && (k > 0 ? `P(X ≤ ${k}) = P(0) + … + P(${k}) = ${sum(0, k)} ${eq(cumLe, 5)}` : `P(X ≤ 0) = P(X = 0) ${eq(cumLe, 5)}`),
+          !sure && geOk && (k < n ? `P(X ≥ ${k}) = P(${k}) + … + P(${n}) = ${sum(k, n)} ${eq(cumGe, 5)}` : `P(X ≥ ${n}) = P(X = ${n}) ${eq(cumGe, 5)}`),
           `E[X] = n·p = ${n}·${p(v.p)} ${eq(n * v.p, 3)}`,
         ].filter(Boolean), [`P(X = ${k})`, outputs[0]]);
         return { outputs, steps, formula: 'P(X=k) = C(n,k)·pᵏ·(1−p)ⁿ⁻ᵏ' };
