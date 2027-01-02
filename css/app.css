@@ -524,3 +524,22 @@ h1.tb-title{ font-family:inherit; margin:0; }
 /* пояснение под ответом и поле с нечитаемым вводом */
 .res-note{ margin-top:14px; font-size:.9rem; line-height:1.45; color:var(--ink-2); overflow-wrap:anywhere; }
 .field input[aria-invalid="true"], .field textarea[aria-invalid="true"]{ outline:2px solid #d0453a; outline-offset:2px; border-radius:8px; }
+
+/* правка 9: единица поля, «±», ошибка у поля, обозначения ЕГЭ | IB/AP */
+.field .unit-field{ display:flex; flex:none; padding:0; position:relative; }
+.field .unit-field label{ position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+.field .unit-field select{ width:auto; max-width:6.6em; font-size:.92rem; padding:8px 14px 8px 4px;
+  background:linear-gradient(45deg,transparent 50%,currentColor 50%) right 5px center/5px 5px no-repeat,
+    linear-gradient(-45deg,transparent 50%,currentColor 50%) right 0 center/5px 5px no-repeat; }
+.field .unit-field select:focus-visible, .signbtn:focus-visible{ outline:2px solid var(--accent); outline-offset:1px; border-radius:6px; }
+.signbtn{ flex:none; border:none; background:transparent; color:var(--accent); font:inherit; font-weight:640;
+  min-width:32px; min-height:36px; margin-left:-6px; cursor:pointer; }
+.field.has-err{ flex-wrap:wrap; }
+.field-err{ flex:1 0 100%; color:#b3362c; font-size:.84rem; line-height:1.35; text-align:right; }
+.field.col .field-err{ text-align:left; }
+:root[data-theme="dark"] .field-err, [data-theme="dark"] .field-err{ color:#ff9a90; }
+.notation{ display:flex; align-items:center; justify-content:space-between; gap:12px; padding:8px 16px; }
+.notation-l{ font-size:.9rem; color:var(--ink-2); }
+.notation-l small{ display:block; font-size:.76rem; color:var(--ink-3); }
+.notation .seg{ flex:0 0 168px; }
+.res-si{ margin-top:5px; font-size:.86rem; color:var(--ink-2); overflow-wrap:anywhere; }

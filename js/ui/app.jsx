@@ -34,7 +34,7 @@ const byId = (id)=> window.CALCS.find(c=>c.id===id);
 function parseVals(fields, raw){
   const out={};
   (fields||[]).forEach(f=>{ const t=f.type||'num'; const v=raw[f.k];
-    if(t==='num'||t==='int'){ const s=(v==null?'':String(v)).trim(); out[f.k]= s===''?undefined:parseNum(s); }
+    if(t==='num'||t==='int'){ const s=(v==null?'':String(v)).trim(); out[f.k]= s===''?undefined:toSI(parseNum(s), pickedUnit(f,raw)); }
     else if(t==='seg'||t==='select'){ out[f.k]= (v==null||v==='')? f.def : v; }
     else out[f.k]= v==null?'':v;
   });
@@ -42,6 +42,26 @@ function parseVals(fields, raw){
 }
 // общий разбор из js/app.js; запасной путь — пока у посетителя в кэше старый app.js
 function parseNum(s){ return window.CE&&CE.parseNum ? CE.parseNum(s) : Number(s.replace(/−/g,'-').replace(',','.')); }
+/* ---------- единицы полей и обозначения (правка 9) ----------
+   raw[key+'__u'] — выбранная единица, нет → первая (СИ). В compute числа уходят в СИ. */
+function pickedUnit(f, raw){ const u=raw[f.k+'__u']; return (f.units&&u&&f.units.find(x=>x.u===u))||null; }
+function toSI(x, unit){ return unit&&window.CE&&CE.toSI ? CE.toSI(x,unit.k) : x; }
+function unitChoice(fields, raw){
+  const out={};
+  (fields||[]).forEach(f=>{ const c=pickedUnit(f,raw); if(!c) return;
+    const s=String(raw[f.k]==null?'':raw[f.k]).trim(); out[f.k]={u:c.u, k:c.k, x:s===''?NaN:parseNum(s)}; });
+  return out;
+}
+const NOTATION_KEY='ce_notation';
+function readNotation(){ try{ return localStorage.getItem(NOTATION_KEY)==='ib'?'ib':'ege'; }catch(e){ return 'ege'; } }
+function saveNotation(n){ try{ localStorage.setItem(NOTATION_KEY,n); }catch(e){} }
+// замена символов в тексте или HTML калькулятора под выбранную систему
+function notated(calc, notation, text){ const map=(calc.notation||{})[notation]; return map&&text&&window.CE&&CE.notate?CE.notate(map,text):text; }
+function fieldError(f, raw){
+  const s=String(raw[f.k]==null?'':raw[f.k]).trim();
+  if((f.type||'num')==='list'){ const bad=CE.parseList(s).bad; return 'Не получается прочитать: '+bad.slice(0,3).join(', ')+(bad.length>3?'…':'')+'.'; }
+  return (window.CE&&CE.numError&&CE.numError(s))||'Это не число.';
+}
 // поля, которые не читаются как число/список: подсвечиваем и ответа не даём
 function invalidFields(fields, raw){
   return (fields||[]).filter(f=>{ const t=f.type||'num'; const s=String(raw[f.k]==null?'':raw[f.k]).trim();
@@ -59,6 +79,9 @@ function useMedia(q){ const [m,setM]=useState(()=>window.matchMedia(q).matches);
 function useCalcState(calc){
   const [raw,setRaw]=useState(()=>initRaw(calc));
   const [asyncRes,setAsyncRes]=useState(null);
+  const [notation,setNotationRaw]=useState(readNotation);
+  const setNotation=n=>{ saveNotation(n); setNotationRaw(n); };
+  const tr=t=>notated(calc,notation,t);
   /* Каталог держит только метаданные (см. registry-adapter): у калькулятора, который
      не принадлежит этой странице, ещё нет полей и compute. Догружаем его файл при
      первом показе — это те же 20-40 КБ вместо 412 КБ на каждой загрузке страницы. */
@@ -75,14 +98,18 @@ function useCalcState(calc){
   useEffect(()=>{ setRaw(initRaw(calc)); setAsyncRes(null); },[calc.id, booting]);
   const setF=(k,v)=>setRaw(p=>({...p,[k]:v}));
   const baseParsed=parseVals(calc.fields,raw);
-  const fields=calc.fieldsDyn?calc.fieldsDyn(baseParsed):calc.fields;
+  const baseFields=calc.fieldsDyn?calc.fieldsDyn(baseParsed):calc.fields;
+  const fields=(baseFields||[]).map(f=>({...f,label:tr(f.label)}));
   const parsed=parseVals(fields,raw);
+  const opt={notation, units:unitChoice(fields,raw)};
 
   // compute может вернуть объект (sync) или Promise (ленивый CAS-модуль)
   let sync=null, promise=null;
   const bad=invalidFields(fields,raw);
-  if(bad.length) sync={outputs:null, error:'Не получается прочитать число: '+bad.map(f=>'«'+f.label+'»').join(', ')+'.'};
-  else if(calc.compute){ try{ const r=calc.compute(parsed); if(r&&typeof r.then==='function') promise=r; else sync=r; }catch(e){ sync=null; } }
+  const errors={};
+  bad.forEach(f=>{ errors[f.k]=fieldError(f,raw); });
+  if(bad.length) sync={outputs:null, error:'Ответ появится, когда вы исправите '+(bad.length>1?'отмеченные поля.':'отмеченное поле.')};
+  else if(calc.compute){ try{ const r=calc.compute(parsed,opt); if(r&&typeof r.then==='function') promise=r; else sync=r; }catch(e){ sync=null; } }
 
   const sig=JSON.stringify(parsed);
   useEffect(()=>{
@@ -95,19 +122,26 @@ function useCalcState(calc){
   },[sig, calc.id]); // eslint-disable-line
 
   const res = promise ? asyncRes : sync;
+  if(res&&res.error&&res.field) errors[res.field]='Не может быть меньше нуля.';
   const loading = booting || (!!promise && (!asyncRes || !!asyncRes.__loading));
   const hero=res&&res.outputs?(res.outputs.find(o=>o.primary)||res.outputs[0]):null;
   const rest=res&&res.outputs?res.outputs.filter(o=>o!==hero):[];
-  return {raw,setF,fields:fields||[],res,hero,rest,loading,booting,invalid:bad.map(f=>f.k)};
+  return {raw,setF,fields,res,hero,rest,loading,booting,errors,parsed,notation,setNotation,tr};
 }
 function copyVal(hero, showToast){ if(!hero) return; const txt= typeof hero.value==='number'? window.raw(hero.value):String(hero.value);
   try{ navigator.clipboard && navigator.clipboard.writeText(txt); }catch(e){} showToast('Результат скопирован'); }
 
-function InputsCard({fields, raw, setF, invalid}){
+function InputsCard({calc, fields, raw, setF, errors, notation, setNotation}){
+  const same=!calc.notation;
   return (
     <div className="card">
       <div className="card-h">Данные</div>
-      { fields.map(f=> <Field key={f.k} f={f} value={raw[f.k]!=null?raw[f.k]:(f.def!=null?String(f.def):'')} onChange={v=>setF(f.k,v)} invalid={(invalid||[]).includes(f.k)}/>) }
+      { calc.cat==='physics' && <div className="notation" role="group" aria-label="Обозначения величин">
+          <span className="notation-l">Обозначения{ same && <small>на этой странице одинаковые</small> }</span>
+          <div className="seg">{ [['ege','ЕГЭ'],['ib','IB/AP']].map(([v,t])=>
+            <button key={v} type="button" data-notation={v} aria-pressed={notation===v} className={notation===v?'on':''} onClick={()=>setNotation(v)}>{t}</button>) }</div>
+        </div> }
+      { fields.map(f=> <Field key={f.k} f={f} value={raw[f.k]!=null?raw[f.k]:(f.def!=null?String(f.def):'')} onChange={v=>setF(f.k,v)} error={errors[f.k]} unit={raw[f.k+'__u']} onUnit={u=>setF(f.k+'__u',u)}/>) }
     </div>
   );
 }
@@ -127,12 +161,13 @@ function ResultCard({hero, rest, res, loading, booting, onCopy}){
         <div>
           <div className="res-lbl">{hero.label}</div>
           <div className="res-val">{typeof hero.value==='number'? fmt(hero.value): hero.value}{hero.unit && <span className="u">{hero.unit}</span>}</div>
+          { hero.si && <div className="res-si">в СИ: {valText(hero.si)}</div> }
         </div>
         <button className="copybtn" onClick={onCopy}>{I.copy} Копировать</button>
       </div>
       { rest.length>0 &&
         <div className={'res-extra'+(rest.length===1?' one':'')}>
-          { rest.map((o,i)=> <div className="cell" key={i}><div className="k">{o.label}</div><div className="v mono">{valText(o)}</div></div>) }
+          { rest.map((o,i)=> <div className="cell" key={i}><div className="k">{o.label}</div><div className="v mono">{valText(o)}</div>{ o.si && <div className="res-si">в СИ: {valText(o.si)}</div> }</div>) }
         </div> }
       { res.note && <div className="res-note" dangerouslySetInnerHTML={{__html:res.note}}/> }
     </div>
@@ -150,15 +185,15 @@ function StepsCard({steps, open, setOpen}){
   );
 }
 function Explain({html}){ if(!html) return null; return <div className="explain" dangerouslySetInnerHTML={{__html:html}}/>; }
-function Faq({items}){
+function Faq({items, tr}){
   if(!items || !items.length) return null;
   return (
     <div className="faq">
       <h2>Частые вопросы</h2>
       { items.map((qa,i)=>(
         <details className="faq-item" key={i}>
-          <summary className="faq-q">{qa.q}</summary>
-          <div className="faq-a" dangerouslySetInnerHTML={{__html:qa.a}}/>
+          <summary className="faq-q">{tr(qa.q)}</summary>
+          <div className="faq-a" dangerouslySetInnerHTML={{__html:tr(qa.a)}}/>
         </details>
       )) }
     </div>
@@ -169,7 +204,7 @@ function FormulaChip({html}){ if(!html) return null; return <div className="form
    HTML лежит в window.CE_ARTICLES[id] — загружается на страницах /calc/*.html
    (js/articles/*.js). На лёгкой главной статьи не подключены → компонент молча
    ничего не рисует, как и было; полный разбор живёт на странице калькулятора. */
-function Article({id}){
+function Article({id, tr}){
   const [, force] = useState(0);
   const html=(window.CE_ARTICLES||{})[id];
   /* Страница грузит только СВОЙ файл разборов (иначе это 360 КБ на каждой из 98
@@ -184,7 +219,7 @@ function Article({id}){
     return ()=>{ alive=false; };
   }, [id, html]);
   if(!html) return null;
-  return <article className="app-article" dangerouslySetInnerHTML={{__html:html}}/>; }
+  return <article className="app-article" dangerouslySetInnerHTML={{__html:tr?tr(html):html}}/>; }
 
 /* ---------- монетизация: воронка на репетиторство + футер ---------- */
 /* ---------- лид-магнит: самопроверка по разделу ----------
@@ -446,7 +481,7 @@ function ListM({calcs, nav, favs, toggleFav}){
 }
 function CalcScreenM({calc, nav, fav, toggleFav, pushRecent, showToast, scrollRef}){
   const cat = catById(calc.cat);
-  const {raw,setF,fields,res,hero,rest,loading,booting,invalid} = useCalcState(calc);
+  const {raw,setF,fields,res,hero,rest,loading,booting,errors,notation,setNotation,tr} = useCalcState(calc);
   const [openSteps, setOpenSteps] = useState(true);
   useEffect(()=>{ pushRecent(calc.id); setOpenSteps(true); },[calc.id]);
   return (
@@ -460,18 +495,18 @@ function CalcScreenM({calc, nav, fav, toggleFav, pushRecent, showToast, scrollRe
         <div className="page fadein" key={calc.id}>
           <div className="calc-head">
             <span className={'glyph '+cat.cls}>{cat.glyph}</span>
-            <h1>{calc.title}</h1><p>{calc.desc}</p>
+            <h1>{calc.title}</h1><p>{tr(calc.desc)}</p>
             <FormulaChip html={res&&res.formula}/>
           </div>
           { calc.external
-            ? <><a className="linkout" href={calc.external} target="_blank" rel="noopener">Открыть калькулятор {I.ext}</a><Explain html={calc.explain}/></>
+            ? <><a className="linkout" href={calc.external} target="_blank" rel="noopener">Открыть калькулятор {I.ext}</a><Explain html={tr(calc.explain)}/></>
             : <>
-                <InputsCard fields={fields} raw={raw} setF={setF} invalid={invalid}/>
+                <InputsCard calc={calc} fields={fields} raw={raw} setF={setF} errors={errors} notation={notation} setNotation={setNotation}/>
                 <ResultCard hero={hero} rest={rest} res={res} loading={loading} booting={booting} onCopy={()=>copyVal(hero,showToast)}/>
                 <StepsCard steps={res&&res.steps} open={openSteps} setOpen={setOpenSteps}/>
-                <Explain html={calc.explain}/>
-                <Article id={calc.id}/>
-                <Faq items={calc.faq}/>
+                <Explain html={tr(calc.explain)}/>
+                <Article id={calc.id} tr={tr}/>
+                <Faq items={calc.faq} tr={tr}/>
               </> }
           <Quiz cat={cat}/>
           <TutorCTA cat={cat}/>
@@ -599,7 +634,7 @@ function CardGrid({calcs, nav, favs, toggleFav}){
 }
 function CalcDetailD({calc, nav, fav, toggleFav, pushRecent, showToast}){
   const cat = catById(calc.cat);
-  const {raw,setF,fields,res,hero,rest,loading,booting,invalid} = useCalcState(calc);
+  const {raw,setF,fields,res,hero,rest,loading,booting,errors,notation,setNotation,tr} = useCalcState(calc);
   const [openSteps, setOpenSteps] = useState(true);
   useEffect(()=>{ pushRecent(calc.id); setOpenSteps(true); },[calc.id]);
   return (
@@ -607,21 +642,21 @@ function CalcDetailD({calc, nav, fav, toggleFav, pushRecent, showToast}){
       <button className="dt-back" onClick={()=>goBack(nav)}>{I.back} Назад</button>
       <div className="dt-dhead">
         <span className={'glyph '+cat.cls}>{cat.glyph}</span>
-        <div className="dt-dhead-tx"><h1>{calc.title}</h1><p>{calc.desc}</p></div>
+        <div className="dt-dhead-tx"><h1>{calc.title}</h1><p>{tr(calc.desc)}</p></div>
         { !calc.external && <button className={'iconbtn'+(fav?'':' ghost')} onClick={()=>{toggleFav(calc.id);showToast(fav?'Убрано из избранного':'Добавлено в избранное');}} aria-label="Избранное" style={fav?{color:'#e8b23a'}:null}>{fav?I.starF:I.starO}</button> }
       </div>
       <FormulaChip html={res&&res.formula}/>
       { calc.external
-        ? <><a className="linkout" href={calc.external} target="_blank" rel="noopener" style={{maxWidth:360}}>Открыть калькулятор {I.ext}</a><div style={{maxWidth:640}}><Explain html={calc.explain}/></div></>
+        ? <><a className="linkout" href={calc.external} target="_blank" rel="noopener" style={{maxWidth:360}}>Открыть калькулятор {I.ext}</a><div style={{maxWidth:640}}><Explain html={tr(calc.explain)}/></div></>
         : <div className="dt-detail">
-            <div className="dt-col"><InputsCard fields={fields} raw={raw} setF={setF} invalid={invalid}/></div>
+            <div className="dt-col"><InputsCard calc={calc} fields={fields} raw={raw} setF={setF} errors={errors} notation={notation} setNotation={setNotation}/></div>
             <div className="dt-col">
               <ResultCard hero={hero} rest={rest} res={res} loading={loading} booting={booting} onCopy={()=>copyVal(hero,showToast)}/>
               <StepsCard steps={res&&res.steps} open={openSteps} setOpen={setOpenSteps}/>
-              <Explain html={calc.explain}/>
+              <Explain html={tr(calc.explain)}/>
             </div>
           </div> }
-      { !calc.external && <><Article id={calc.id}/><Faq items={calc.faq}/></> }
+      { !calc.external && <><Article id={calc.id} tr={tr}/><Faq items={calc.faq} tr={tr}/></> }
       <Quiz cat={cat}/>
       <TutorCTA cat={cat}/>
       <AppFooter/>
@@ -636,10 +671,14 @@ function CalcDetailD({calc, nav, fav, toggleFav, pushRecent, showToast}){
 /* Цифровая клавиатура iPhone (inputMode decimal) не имеет минуса и пробела, поэтому
    она только у величин, которые отрицательными не бывают. */
 const UNSIGNED_UNITS = ['кг','Ом','м²','м³','кг/м³','Гц','лет'];
-function Field({f, value, onChange, invalid}){
+// «±»: минуса нет на цифровой клавиатуре телефона
+function flipSign(s){ const t=String(s).trim(); return /^[-−–]/.test(t) ? t.slice(1).trim() : '-'+t.replace(/^\+/,''); }
+function FieldError({id, text}){ return text ? <div className="field-err" id={id+'_err'} role="alert">{text}</div> : null; }
+function Field({f, value, onChange, error, unit, onUnit}){
   const type = f.type||'num';
-  const bad = invalid || undefined;
+  const bad = error ? true : undefined;
   const id = 'in_'+f.k;
+  const errId = error ? id+'_err' : undefined;
   if(type==='seg')
     return <div className="field"><label id={id+'_label'}>{f.label}</label>
       <div className="seg-wrap"><div className="seg" role="group" aria-labelledby={id+'_label'}>{ f.opts.map(o=><button key={o.v} className={(value||f.def)===o.v?'on':''} onClick={()=>onChange(o.v)}>{o.label}</button>) }</div></div></div>;
@@ -648,7 +687,7 @@ function Field({f, value, onChange, invalid}){
       <div className="inwrap"><select id={id} value={value||f.def} onChange={e=>onChange(e.target.value)}>{ f.opts.map(o=><option key={o.v} value={o.v}>{o.label}</option>) }</select></div></div>;
   if(type==='list')
     return <div className="field col"><label htmlFor={id}>{f.label}</label>
-      <textarea id={id} aria-invalid={bad} value={value} onChange={e=>onChange(e.target.value)} placeholder={f.ph} spellCheck="false"/></div>;
+      <textarea id={id} aria-invalid={bad} aria-describedby={errId} value={value} onChange={e=>onChange(e.target.value)} placeholder={f.ph} spellCheck="false"/><FieldError id={id} text={error}/></div>;
   if(type==='expr')
     return <div className="field col"><label htmlFor={id}>{f.label} <small>{f.hint||'операторы + − * / ^, функции sin cos exp ln sqrt'}</small></label>
       <input id={id} className="mono" value={value} onChange={e=>onChange(e.target.value)} placeholder={f.ph} spellCheck="false" autoCapitalize="off"/></div>;
@@ -658,8 +697,16 @@ function Field({f, value, onChange, invalid}){
   if(type==='date')
     return <div className="field"><label htmlFor={id}>{f.label}</label>
       <div className="inwrap"><input id={id} type="date" value={value} onChange={e=>onChange(e.target.value)}/></div></div>;
-  return <div className="field"><label htmlFor={id}>{f.label}</label>
-    <div className="inwrap"><input id={id} aria-invalid={bad} inputMode={UNSIGNED_UNITS.includes(f.unit)?'decimal':undefined} value={value} placeholder={f.ph||'0'} onChange={e=>onChange(e.target.value)}/>{ f.unit && <span className="unit">{f.unit}</span> }</div></div>;
+  const u = unit || f.unit;
+  return <div className={'field'+(error?' has-err':'')}><label htmlFor={id}>{f.label}</label>
+    <div className="inwrap">
+      { f.sign && <button type="button" className="signbtn" data-sign={f.k} aria-label={'Сменить знак: '+f.label} onClick={()=>{ onChange(flipSign(value)); const el=document.getElementById(id); if(el) el.focus(); }}>±</button> }
+      <input id={id} aria-invalid={bad} aria-describedby={errId} inputMode={UNSIGNED_UNITS.includes(f.unit)?'decimal':undefined} value={value} placeholder={f.ph||'0'} onChange={e=>onChange(e.target.value)}/>
+      { f.units
+        ? <span className="field unit-field"><label htmlFor={id+'__u'}>Единица: {f.label}</label>
+            <select id={id+'__u'} value={u} onChange={e=>onUnit(e.target.value)}>{ f.units.map(x=><option key={x.u} value={x.u}>{x.u}</option>) }</select></span>
+        : f.unit && <span className="unit">{f.unit}</span> }
+    </div><FieldError id={id} text={error}/></div>;
 }
 
 /* ---------------- routing ---------------- */

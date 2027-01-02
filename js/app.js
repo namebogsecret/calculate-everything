@@ -174,14 +174,15 @@ window.CE = (function () {
   // округление до 15 (14) значащих срезает шум double: 36 км/ч — ровно 10 м/с
   const toSI = (x, k) => Number((x * k).toPrecision(15));
   const fromSI = (x, k) => Number((x / k).toPrecision(14));
-  // Единица для неудобного ответа (< 0,01 или ≥ 10⁴): самая крупная, в которой число не меньше 0,1.
+  // Единица для неудобного ответа (< 0,01 или ≥ 10⁴): самая крупная, в которой
+  // малое число не меньше 0,1 (0,25 мА), а большое — не меньше 1 (101 кПа, не 0,101 МПа).
   // Только десятичные приставки: переводить скорость света в км/ч или давление в атм никто не просил.
   function autoUnit(x, units) {
     const a = Math.abs(x);
     if (!Number.isFinite(x) || a === 0 || (a >= 0.01 && a < 1e4)) return null;
     const fits = units.slice(1).filter(({ k }) => {
       const lg = Math.log10(k), y = fromSI(a, k);
-      return Math.abs(lg - Math.round(lg)) < 1e-9 && y >= 0.1 && y < 1e4;
+      return Math.abs(lg - Math.round(lg)) < 1e-9 && y >= (a < 1 ? 0.1 : 1) && y < 1e4;
     });
     return fits.sort((p, q) => q.k - p.k)[0] || null;
   }
