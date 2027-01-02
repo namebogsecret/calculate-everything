@@ -99,8 +99,7 @@
         const areas = still ? [] : q.turn ? [[0, q.tStop, q.s1], [q.tStop, q.t, q.s - q.s1]] : [[0, q.t, q.s]];
         for (const [t1, t2, S] of areas) {
           s += poly([[X(t1), Y(0)], [X(t1), Y(vt(t1))], [X(t2), Y(vt(t2))], [X(t2), Y(0)]], S < 0 ? 'rg-neg' : 'rg-fill');
-          const mid = Y((vt(t1) + vt(t2)) / 4) + 4;
-          if (X(t2) - X(t1) > 62) s += txt((X(t1) + X(t2)) / 2, Math.min(b.bot - 5, Math.max(b.top + 12, mid)), (q.turn ? 'площадь ' : 's = ') + F(S) + ' м', { a: 'middle' });
+          if (X(t2) - X(t1) > 62) s += txt((X(t1) + X(t2)) / 2, S < 0 ? Y(0) + 14 : Y(0) - 6, (q.turn ? 'площадь ' : 's = ') + F(S) + ' м', { a: 'middle' });
         }
         if (!still) s += path([[X(0), Y(q.v0)], [X(q.t), Y(q.v)]], 'rg-line');
         s += dot(X(0), Y(q.v0));
@@ -212,7 +211,7 @@
     cap(v, r, o) {
       const { q } = triple(v, r, 'V', 'I', 'R'), U = o.ege ? 'U' : 'V';
       return q.R === 0 ? 'Сопротивление 0 — прямая вертикальна: ток идёт, а напряжения на участке нет.'
-        : `Наклон прямой равен 1/R = 1/${F(q.R)} ${F(1 / q.R) === F(0) ? '' : `≈ ${F(1 / q.R)} `}А/В, то есть I/${U}. Чем больше сопротивление, тем положе прямая.`;
+        : `Наклон прямой равен 1/R = 1/${P(q.R)} ${CE.step.eq(1 / q.R)} А/В, то есть I/${U}. Чем больше сопротивление, тем положе прямая.`;
     },
     mistake(v, r, o) {
       const { k, q } = triple(v, r, 'V', 'I', 'R'), U = o.ege ? 'U' : 'V';
@@ -442,7 +441,7 @@
       return svg(240, `Парабола: вершина (${F(xv)}; ${F(one ? 0 : yv)}), ${x.length ? 'корни ' + x.map(F).join(' и ') : 'ось x не пересекает'}`, panel({
         h: 240, x: [xv - w, xv + w], y: rng([g(xv), g(xv) + top]), xl: 'x', yl: 'y', draw(X, Y, q) {
           let s = line(X(xv), q.top, X(xv), q.bot, 'rg-dash') + path(sample(g, xv - w, xv + w).map(p => [X(p[0]), Y(p[1])]), 'rg-line');
-          x.forEach(t => { const left = t < xv; s += dot(X(t), Y(0)) + (one ? '' : txt(X(t) + (left ? -7 : 7), Y(0) + (a > 0 ? -8 : 17), F(t), { a: left ? 'end' : 'start' })); });
+          x.forEach(t => { const left = t < xv; s += dot(X(t), Y(0)) + (one ? '' : txt(X(t) + (left ? 8 : -8), Y(0) + (a > 0 ? -8 : 17), F(t), { a: left ? 'start' : 'end' })); });
           return s + dot(X(xv), Y(g(xv)), 'rg-pt2') + txt(X(xv), Y(g(xv)) + (a > 0 ? 18 : -9), `${one ? 'x = ' + F(x[0]) : `(${F(xv)}; ${F(yv)})`}`, { a: 'middle' });
         } }));
     },
