@@ -135,7 +135,8 @@
         const g = has('v0') ? 'v₀' : 'v', c = has('v0') ? v0 : q.v;
         return slip(t, 'с', [
           s / c > 0 && [`Считают движение равномерным: t = s/${g}.`, s / c, 'так можно только при a = 0. Подставьте ответ в s = v₀·t + a·t²/2 — получится не то перемещение.'],
-          ['Забывают двойку: t = √(s/a).', Math.sqrt(s / a), 'подставьте ответ в s = a·t²/2 — получится вдвое меньше, чем в условии.'],
+          v0 !== 0 && ['Забывают начальную скорость: t = √(2s/a).', Math.sqrt(2 * s / a), 'эта формула верна только при старте с места. Подставьте ответ в s = v₀·t + a·t²/2 — перемещение не сойдётся.'],
+          has('v0') && v0 === 0 && ['Забывают двойку: t = √(s/a).', Math.sqrt(s / a), 'подставьте ответ в s = a·t²/2 — получится вдвое меньше, чем в условии.'],
           ['Делят наоборот: скорость на перемещение.', c / s, 'единицы: м/с делить на м — это 1/с, а нужны секунды.']]);
       }
       if (!has('a')) return slip(a, 'м/с²', [
@@ -455,7 +456,7 @@
       const { a, b, c } = v, x = roots(r), f = t => (a * t + b) * t + c, back = t => `подставьте x = ${F(t)} в уравнение: получится ${F(f(t))}, а должен быть 0.`;
       if (a === 0) return slip(x[0], '', [['Теряют минус: x = c/b.', c / b, back(c / b)], ['Делят наоборот: x = −b/c.', -b / c, back(-b / c)]]);
       const D = r.outputs[0].value, q = Math.sqrt(abs(D));
-      if (!x.length) { const t = (-b + q) / (2 * a); return `<p>Не замечают, что D отрицательный, и извлекают корень из ${F(-D)}. Вышло бы x = <b>${F(t)}</b>, а действительных корней нет.</p><p><b>Как заметить:</b> ${back(t)}</p>`; }
+      if (!x.length) { const t = (-b + q) / (2 * a); if (!Number.isFinite(t)) return ''; return `<p>Не замечают, что D отрицательный, и извлекают корень из ${F(-D)}. Вышло бы x = <b>${F(t)}</b>, а действительных корней нет.</p><p><b>Как заметить:</b> ${back(t)}</p>`; }
       // ошибочный корень не должен случайно совпасть ни с одним верным
       const miss = t => Number.isFinite(t) && x.every(z => differ(t, z)) && abs(f(t)) > 1e-6 * (abs(a * t * t) + abs(b * t) + abs(c));
       const c1 = [
@@ -595,6 +596,8 @@
     let s = String(str == null ? '' : str).trim().replace(/^[a-zа-яλ]′?\s*=\s*/i, '');
     if (task.unit && s.endsWith(task.unit)) s = s.slice(0, -task.unit.length).trim();
     const x = num(s), tol = task.tol || 0.01, is = y => abs(x - y) <= tol * abs(y) + 1e-12;
+    const other = s.match(/^(.*\d)\s*[a-zа-яё][a-zа-яё0-9²³/·.\s]*$/i);
+    if (task.unit && !Number.isFinite(x) && other && Number.isFinite(num(other[1].trim()))) return { kind: 'bad', html: `<p>Запишите ответ в единицах «${task.unit}», само обозначение можно не писать.</p>` };
     if (!Number.isFinite(x)) return { kind: 'bad', html: '<p>Введите ответ числом, например 2,5.</p>' };
     if (is(task.answer)) return { kind: 'right', html: '<p><b>Верно!</b></p>' + task.solution };
     const w = task.wrong.find(q => is(q.value));

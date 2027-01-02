@@ -98,7 +98,7 @@
     const known = Object.keys(KIN).filter(k => Number.isFinite(x[k])), miss = Object.keys(KIN).filter(k => !known.includes(k));
     if (known.length < 3) return { note: 'Введите любые три величины из пяти — например v₀, a и t. Остальные две найду.' };
     if (known.length > 3) return { note: 'Задано больше трёх величин. Очистите лишние поля: нужно ровно три, остальное посчитаю.' };
-    if (x.t < 0) return { error: 'Время t не может быть отрицательным.' };
+    if (x.t < 0) return { error: 'Время t не может быть отрицательным.', field: 't' };
     const { v0, v, a, t, s } = x, key = miss.join();
     const any = why => ({ error: `${why} Подходит бесконечно много вариантов — однозначного ответа нет.` });
     const no = why => ({ error: `${why} Такого движения не бывает — проверьте числа и знаки.` });
@@ -413,12 +413,12 @@
         const { m, v, E } = x, miss = ['m', 'v', 'E'].filter(k => !Number.isFinite(x[k]));
         if (miss.length > 1) return { note: 'Введите любые две величины из трёх — третью найду.' };
         if (!miss.length) return { note: 'Заполнено всё — очистите одно поле, чтобы вычислить его.' };
-        if (m < 0) return { error: 'Масса не может быть отрицательной.' };
-        if (E < 0) return { error: 'Кинетическая энергия не может быть отрицательной: масса положительна, а скорость стоит в квадрате.' };
+        if (m < 0) return { error: 'Масса не может быть отрицательной.', field: 'm' };
+        if (E < 0) return { error: 'Кинетическая энергия не может быть отрицательной: масса положительна, а скорость стоит в квадрате.', field: 'E' };
         const { n, p, eq, eqm, done } = window.CE.step, k = miss[0];
         const reply = (label, value, unit, given, st) => {
           if (!Number.isFinite(value)) return { error: 'Результат слишком велик для вычисления.' };
-          const outputs = [{ label, value, unit, primary: true }];
+          const outputs = [{ key: k, label, value, unit, primary: true }];
           return { outputs, formula: 'E = m·v²⁄2', steps: done([`Дано: ${given}. Найти: ${k}`, 'Формула: E = m·v²/2', ...st(eq(value))], [k, outputs[0]]) };
         };
         if (k === 'E') return reply('Кинетическая энергия', 0.5 * m * v * v, 'Дж', `m = ${n(m)} кг, v = ${n(v)} м/с`,

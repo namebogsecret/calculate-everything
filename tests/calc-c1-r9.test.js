@@ -147,3 +147,14 @@ test('R9 конечные выходы: для каждой единицы ка�
     assert.ok(r.steps.at(-1).includes(norm(ctx.fmt(o.value)) + ' ' + u.u), r.steps.at(-1));
   }
 });
+test('R9 кинетическая энергия: ответ в выбранной и в удобной единице, ошибка у поля', () => {
+  const r = run('kinetic-energy', { m: [1, 'т'], v: [72, 'км/ч'], E: [null, 'кДж'] });
+  assert.deepEqual([card(r), si(r)], ['200 кДж', '200 000 Дж']);
+  assert.match(r.steps[r.steps.length - 1], /^Ответ: E = 200 000 Дж = 200 кДж$/);
+  assert.equal(card(run('kinetic-energy', { m: [1, 'т'], v: 20 })), '200 кДж');
+  assert.equal(card(run('kinetic-energy', { m: 2, v: 3 })), '9 Дж');
+  assert.equal(card(run('kinetic-energy', { m: [null, 'г'], v: 2, E: 1 })), '500 г');
+  assert.equal(card(run('kinetic-energy', { m: 2, v: [null, 'км/ч'], E: 100 })), '36 км/ч');
+  for (const [id, v, key] of [['kinetic-energy', { m: -1, v: 2 }, 'm'], ['kinetic-energy', { m: 1, E: -2 }, 'E'], ['kinematics', { v0: 1, a: 1, t: -1 }, 't']])
+    assert.equal(run(id, v).field, key, `${id}: поле ошибки`);
+});

@@ -211,3 +211,24 @@ test('R10 сырые поля → СИ: единицы, дробь, степен
   near(v.v0, 10, 'v0'); near(v.t, 120, 't'); near(v.a, 0.75, 'a'); assert.ok(Number.isNaN(v.s));
   near(W.CE_REF_VALS(c.fields, d.inputs, { a: '2·10³' }).a, 2000, '10³'); near(W.CE_REF_VALS(c.fields, d.inputs, { a: '2*10^-3' }).a, 0.002, '10^-3');
 });
+test('R10 «забывают двойку» во времени — только при старте с места', () => {
+  for (const v of [{ v0: 10, a: -2, s: -11 }, { v0: -4, a: 2, s: 5 }, { v0: 3, a: 2, s: 10 }]) {
+    const all = { v0: NaN, v: NaN, a: NaN, t: NaN, s: NaN, ...v }, text = plain(W.CE_REF.kinematics.mistake(all, run('kinematics', v), ege));
+    assert.doesNotMatch(text, /√\(s\/a\)|вдвое меньше/, text);
+    assert.match(text, /Вышло бы \d/, text);
+  }
+  const rest = { v0: 0, v: NaN, a: 2, t: NaN, s: 16 };
+  assert.match(plain(W.CE_REF.kinematics.mistake(rest, run('kinematics', { v0: 0, a: 2, s: 16 }), ege)), /√\(s\/a\)/);
+});
+test('R10 ответ с чужой единицей: просим нужную, а не «введите число»', () => {
+  const c = (id, s) => W.CE_REF_CHECK(W.CE_REF[id].task, s);
+  for (const [id, s, u] of [['wave', '200 мм', W.CE_REF.wave.task.unit], ['kinetic-energy', '240000 Дж', W.CE_REF['kinetic-energy'].task.unit]]) {
+    assert.equal(c(id, s).kind, 'bad');
+    assert.ok(plain(c(id, s).html).includes(`в единицах «${u}»`), c(id, s).html);
+  }
+  assert.match(c('wave', 'абв').html, /Введите ответ числом/);
+});
+test('R10 квадратное уравнение: переполнение не даёт прочерков', () => {
+  const v = { a: 1e200, b: -7, c: 1e200 };
+  assert.doesNotMatch(String(W.CE_REF.quadratic.mistake(v, run('quadratic', v), ege)), /—(?=[.<])/);
+});
