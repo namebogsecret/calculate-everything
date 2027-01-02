@@ -2,6 +2,31 @@
 (function () {
   const F = (x, d) => window.CE.fmt(x, d);
 
+  // Единицы полей: первая — СИ, значение_СИ = введённое·k. Перевод и шаг «Переведём в СИ» — в registry-adapter.js.
+  const UNITS = {
+    voltage: [{ u: 'В', k: 1 }, { u: 'мВ', k: 1e-3 }, { u: 'кВ', k: 1e3 }],
+    current: [{ u: 'А', k: 1 }, { u: 'мА', k: 1e-3 }, { u: 'мкА', k: 1e-6 }],
+    resistance: [{ u: 'Ом', k: 1 }, { u: 'кОм', k: 1e3 }, { u: 'МОм', k: 1e6 }],
+    power: [{ u: 'Вт', k: 1 }, { u: 'мВт', k: 1e-3 }, { u: 'кВт', k: 1e3 }],
+    force: [{ u: 'Н', k: 1 }, { u: 'кН', k: 1e3 }],
+    mass: [{ u: 'кг', k: 1 }, { u: 'г', k: 1e-3 }, { u: 'т', k: 1e3 }],
+    length: [{ u: 'м', k: 1 }, { u: 'см', k: 1e-2 }, { u: 'мм', k: 1e-3 }, { u: 'км', k: 1e3 }],
+    lens: [{ u: 'м', k: 1 }, { u: 'см', k: 1e-2 }, { u: 'мм', k: 1e-3 }],
+    wavelength: [{ u: 'м', k: 1 }, { u: 'км', k: 1e3 }, { u: 'см', k: 1e-2 }, { u: 'мм', k: 1e-3 }, { u: 'мкм', k: 1e-6 }, { u: 'нм', k: 1e-9 }],
+    area: [{ u: 'м²', k: 1 }, { u: 'см²', k: 1e-4 }, { u: 'мм²', k: 1e-6 }],
+    volume: [{ u: 'м³', k: 1 }, { u: 'л', k: 1e-3 }, { u: 'см³', k: 1e-6 }],
+    density: [{ u: 'кг/м³', k: 1 }, { u: 'г/см³', k: 1e3 }],
+    pressure: [{ u: 'Па', k: 1 }, { u: 'кПа', k: 1e3 }, { u: 'МПа', k: 1e6 }, { u: 'атм', k: 101325 }, { u: 'мм рт. ст.', k: 133.322 }],
+    frequency: [{ u: 'Гц', k: 1 }, { u: 'кГц', k: 1e3 }, { u: 'МГц', k: 1e6 }],
+    speed: [{ u: 'м/с', k: 1 }, { u: 'км/ч', k: 1 / 3.6 }],
+  };
+  // Обозначения: в коде — как в IB/AP; здесь замены для показа (символы вне списка не меняются)
+  const NOTATION = {
+    electric: { ege: { V: 'U' } },
+    pressure: { ege: { P: 'p', A: 'S' } },
+    lens: { ege: { 'd₀': 'd', 'dᵢ': 'f', f: 'F' }, ib: { 'd₀': 'dₒ' } },
+  };
+
   // helper: для соотношения a = b*c — найти единственную пустую из {a,b,c}.
   // opts.names — названия величин; opts.nonneg — те, что физически не бывают отрицательными
   // (знак остальных законен); opts.zero — своё объяснение деления на ноль.
@@ -14,7 +39,7 @@
     if (blanks.length > 1) return stop({ note: 'Заполните любые два поля — третье вычислю.' });
     const m = blanks[0];
     const neg = nonneg.find(k => v[k] < 0);
-    if (neg) return stop({ error: `Величина «${names[neg]}» не может быть отрицательной.` });
+    if (neg) return stop({ error: `Величина «${names[neg]}» не может быть отрицательной.`, field: neg });
     let value;
     if (m === ka) value = v[kb] * v[kc];
     else {
@@ -53,11 +78,12 @@
     {
       id: 'ohms-law', title: 'Закон Ома', title_en: "Ohm's Law",
       desc: 'V = I · R. Заполните любые два — найду третье.',
+      notation: NOTATION.electric,
       tags: ['электричество', 'напряжение', 'ток', 'сопротивление', 'voltage', 'current', 'resistance'],
       inputs: [
-        { key: 'V', label: 'Напряжение V', unit: 'В', optional: true },
-        { key: 'I', label: 'Сила тока I', unit: 'А', optional: true },
-        { key: 'R', label: 'Сопротивление R', unit: 'Ом', optional: true },
+        { key: 'V', label: 'Напряжение V', unit: 'В', units: UNITS.voltage, optional: true },
+        { key: 'I', label: 'Сила тока I', unit: 'А', units: UNITS.current, optional: true },
+        { key: 'R', label: 'Сопротивление R', unit: 'Ом', units: UNITS.resistance, nonneg: true, optional: true },
       ],
       compute(v) {
         const r = solve3(v, 'V', 'I', 'R', {
@@ -87,11 +113,12 @@
     {
       id: 'electric-power', title: 'Электрическая мощность', title_en: 'Electric Power',
       desc: 'P = V · I. Мощность по напряжению и току.',
+      notation: NOTATION.electric,
       tags: ['мощность', 'power', 'ватт', 'электричество'],
       inputs: [
-        { key: 'P', label: 'Мощность P', unit: 'Вт', optional: true },
-        { key: 'V', label: 'Напряжение V', unit: 'В', optional: true },
-        { key: 'I', label: 'Сила тока I', unit: 'А', optional: true },
+        { key: 'P', label: 'Мощность P', unit: 'Вт', units: UNITS.power, optional: true },
+        { key: 'V', label: 'Напряжение V', unit: 'В', units: UNITS.voltage, optional: true },
+        { key: 'I', label: 'Сила тока I', unit: 'А', units: UNITS.current, optional: true },
       ],
       compute(v) {
         const r = solve3(v, 'P', 'V', 'I', { names: { P: 'Мощность', V: 'Напряжение', I: 'Сила тока' } });
@@ -113,8 +140,8 @@
       desc: 'F = m · a. Сила, масса, ускорение.',
       tags: ['сила', 'масса', 'ускорение', 'force', 'mass', 'acceleration', 'механика'],
       inputs: [
-        { key: 'F', label: 'Сила F', unit: 'Н', optional: true },
-        { key: 'm', label: 'Масса m', unit: 'кг', optional: true },
+        { key: 'F', label: 'Сила F', unit: 'Н', units: UNITS.force, optional: true },
+        { key: 'm', label: 'Масса m', unit: 'кг', units: UNITS.mass, nonneg: true, optional: true },
         { key: 'a', label: 'Ускорение a', unit: 'м/с²', optional: true },
       ],
       compute(v) {
@@ -190,8 +217,8 @@
       desc: 'Время, скорость и высота падения (g = 9.81).',
       tags: ['падение', 'гравитация', 'высота', 'free fall', 'gravity'],
       inputs: [
-        { key: 'h', label: 'Высота h', unit: 'м' },
-        { key: 'g', label: 'Ускорение g', unit: 'м/с²', default: 9.81 },
+        { key: 'h', label: 'Высота h', unit: 'м', units: UNITS.length, nonneg: true },
+        { key: 'g', label: 'Ускорение g', unit: 'м/с²', nonneg: true, default: 9.81 },
       ],
       compute(v) {
         if (Number.isNaN(v.h) || Number.isNaN(v.g) || v.h < 0 || v.g <= 0) return { note: 'Введите высоту h ≥ 0.' };
@@ -226,9 +253,9 @@
       desc: 'Дальность, высота и время полёта.',
       tags: ['баллистика', 'дальность', 'угол', 'projectile', 'range'],
       inputs: [
-        { key: 'v0', label: 'Начальная скорость v₀', unit: 'м/с' },
-        { key: 'ang', label: 'Угол к горизонту', unit: '°', default: 45 },
-        { key: 'g', label: 'Ускорение g', unit: 'м/с²', default: 9.81 },
+        { key: 'v0', label: 'Начальная скорость v₀', unit: 'м/с', units: UNITS.speed, nonneg: true },
+        { key: 'ang', label: 'Угол к горизонту', unit: '°', nonneg: true, default: 45 },
+        { key: 'g', label: 'Ускорение g', unit: 'м/с²', nonneg: true, default: 9.81 },
       ],
       compute(v) {
         if ([v.v0, v.ang, v.g].some(Number.isNaN)) return { note: 'Введите v₀ и угол.' };
@@ -301,8 +328,8 @@
       desc: 'E = m·g·h.',
       tags: ['энергия', 'потенциальная', 'potential energy', 'высота'],
       inputs: [
-        { key: 'm', label: 'Масса m', unit: 'кг' },
-        { key: 'h', label: 'Высота h', unit: 'м' },
+        { key: 'm', label: 'Масса m', unit: 'кг', units: UNITS.mass, nonneg: true },
+        { key: 'h', label: 'Высота h', unit: 'м', units: UNITS.length },
         { key: 'g', label: 'g', unit: 'м/с²', default: 9.81 },
       ],
       compute(v) {
@@ -333,9 +360,9 @@
       desc: 'ρ = m / V. Заполните любые два.',
       tags: ['плотность', 'масса', 'объём', 'density', 'volume'],
       inputs: [
-        { key: 'm', label: 'Масса m', unit: 'кг', optional: true },
-        { key: 'V', label: 'Объём V', unit: 'м³', optional: true },
-        { key: 'rho', label: 'Плотность ρ', unit: 'кг/м³', optional: true },
+        { key: 'm', label: 'Масса m', unit: 'кг', units: UNITS.mass, nonneg: true, optional: true },
+        { key: 'V', label: 'Объём V', unit: 'м³', units: UNITS.volume, nonneg: true, optional: true },
+        { key: 'rho', label: 'Плотность ρ', unit: 'кг/м³', units: UNITS.density, nonneg: true, optional: true },
       ],
       compute(v) {
         const r = solve3(v, 'm', 'rho', 'V', { names: { m: 'Масса', rho: 'Плотность', V: 'Объём' }, nonneg: ['m', 'rho', 'V'] });  // m = rho * V
@@ -355,11 +382,12 @@
     {
       id: 'pressure', title: 'Давление', title_en: 'Pressure',
       desc: 'P = F / A. Заполните любые два.',
+      notation: NOTATION.pressure,
       tags: ['давление', 'сила', 'площадь', 'pressure', 'паскаль'],
       inputs: [
-        { key: 'F', label: 'Сила F', unit: 'Н', optional: true },
-        { key: 'A', label: 'Площадь A', unit: 'м²', optional: true },
-        { key: 'P', label: 'Давление P', unit: 'Па', optional: true },
+        { key: 'F', label: 'Сила F', unit: 'Н', units: UNITS.force, optional: true },
+        { key: 'A', label: 'Площадь A', unit: 'м²', units: UNITS.area, nonneg: true, optional: true },
+        { key: 'P', label: 'Давление P', unit: 'Па', units: UNITS.pressure, optional: true },
       ],
       compute(v) {
         const r = solve3(v, 'F', 'P', 'A', { names: { F: 'Сила', P: 'Давление', A: 'Площадь' }, nonneg: ['A'] }); // F = P * A
@@ -381,9 +409,9 @@
       desc: 'v = f · λ. Заполните любые два.',
       tags: ['волна', 'частота', 'длина волны', 'wave', 'frequency', 'wavelength'],
       inputs: [
-        { key: 'v', label: 'Скорость v', unit: 'м/с', optional: true },
-        { key: 'f', label: 'Частота f', unit: 'Гц', optional: true },
-        { key: 'lam', label: 'Длина волны λ', unit: 'м', optional: true },
+        { key: 'v', label: 'Скорость v', unit: 'м/с', units: UNITS.speed, optional: true },
+        { key: 'f', label: 'Частота f', unit: 'Гц', units: UNITS.frequency, nonneg: true, optional: true },
+        { key: 'lam', label: 'Длина волны λ', unit: 'м', units: UNITS.wavelength, nonneg: true, optional: true },
       ],
       compute(v) {
         const r = solve3(v, 'v', 'f', 'lam', { names: { v: 'Скорость волны', f: 'Частота', lam: 'Длина волны' }, nonneg: ['f', 'lam'] }); // v = f * lam
@@ -403,11 +431,12 @@
     {
       id: 'thin-lens', title: 'Тонкая линза', title_en: 'Thin Lens',
       desc: '1/f = 1/d₀ + 1/dᵢ.',
+      notation: NOTATION.lens,
       tags: ['оптика', 'линза', 'фокус', 'lens', 'optics'],
       inputs: [
-        { key: 'd0', label: 'Расстояние до предмета d₀', unit: 'м', optional: true },
-        { key: 'di', label: 'Расстояние до изображения dᵢ', unit: 'м', optional: true },
-        { key: 'f', label: 'Фокусное расстояние f', unit: 'м', optional: true },
+        { key: 'd0', label: 'Расстояние до предмета d₀', unit: 'м', units: UNITS.lens, optional: true },
+        { key: 'di', label: 'Расстояние до изображения dᵢ', unit: 'м', units: UNITS.lens, optional: true },
+        { key: 'f', label: 'Фокусное расстояние f', unit: 'м', units: UNITS.lens, optional: true },
       ],
       compute(v) {
         const have = ['d0', 'di', 'f'].filter(k => !Number.isNaN(v[k]));

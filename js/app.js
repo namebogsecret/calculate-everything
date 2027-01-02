@@ -68,8 +68,11 @@ window.CE = (function () {
   const step = (function () {
     const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     const paren = s => /^[-−]|·/.test(s) ? `(${s})` : s;
-    // введённое число — без округления
+    // введённое число — без округления; исключение — значения с длинным хвостом (60 км/ч → 16,6667 м/с)
+    let approx = null;
+    function withApprox(set, fn) { approx = set; try { return fn(); } finally { approx = null; } }
     function n(x) {
+      if (approx && approx.has(Math.abs(x))) x = Number(x.toPrecision(6));
       const a = Math.abs(x);
       if (!Number.isFinite(x) || a === 0) return fmt(x);
       if (a < 1e-3 || (a >= 1e12 && !Number.isSafeInteger(x))) {
@@ -92,7 +95,7 @@ window.CE = (function () {
     const eqm = (x, pre = '', post = '') => { const s = m(x); return `${sign(x, s)} ${pre}${pre || post ? paren(s) : s}${post}`; };
     const shown = o => o.text !== undefined ? '= ' + esc(o.text) : eq(o.value, o.digits) + (o.unit ? ' ' + o.unit : '');
     return {
-      esc, n, r, m, eq, eqm, shown,
+      esc, n, r, m, eq, eqm, shown, withApprox,
       p: x => paren(n(x)),
       pm: x => paren(m(x)),
       // длинный ряд: начало … конец
@@ -108,11 +111,35 @@ window.CE = (function () {
   // ---- разбор ввода (единый для полей и списков) ----
   // Одно число: десятичная запятая или точка, разряды пробелами («1 000», «12 345,6»).
   // Всё остальное — NaN.
-  function parseNum(s) {
+  function parsePlain(s) {
     let t = String(s == null ? '' : s).trim().replace(/[−–]/g, '-');
     if (/^[+-]?\d{1,3}([ \u00a0\u202f]\d{3})+([.,]\d+)?$/.test(t)) t = t.replace(/[ \u00a0\u202f]/g, '');
     t = t.replace(',', '.');
     return /^[+-]?(\d+(\.\d*)?|\.\d+)(e[+-]?\d+)?$/i.test(t) ? Number(t) : NaN;
+  }
+  // Одиночное поле: ещё и «3/4», «2·10³», «2*10^3», «10^-6» (в списках такие записи не разбираем)
+  function parseNum(s) {
+    const t = String(s == null ? '' : s).trim().replace(/[−–]/g, '-');
+    const frac = t.split('/');
+    if (frac.length === 2) {
+      const a = parsePlain(frac[0]), b = parsePlain(frac[1]);
+      return b === 0 ? NaN : a / b;
+    }
+    const sciForm = t.match(/^(?:(.*\S)\s*[·⋅×*xх]\s*|([+-]?))10(?:\s*\^\s*\(?([+-]?\d+)\)?|([⁺⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹]+))$/);
+    if (!sciForm) return parsePlain(t);
+    const mant = sciForm[1] === undefined ? (sciForm[2] === '-' ? -1 : 1) : parsePlain(sciForm[1]);
+    const exp = sciForm[3] || sciForm[4].replace('⁺', '').replace('⁻', '-').replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]/g, d => SUP.indexOf(d));
+    return Number(mant + 'e' + Number(exp));
+  }
+  // короткое объяснение у поля; '' — число прочитано
+  function numError(s) {
+    const t = String(s == null ? '' : s).trim(), x = parseNum(t);
+    if (Number.isFinite(x)) return '';
+    if (/^[+−–-]$/.test(t)) return 'Допишите число после знака.';
+    if (x === Infinity || x === -Infinity) return 'Слишком большое число.';
+    const frac = t.split('/');
+    if (frac.length === 2 && Number.isFinite(parsePlain(frac[0])) && parsePlain(frac[1]) === 0) return 'На ноль делить нельзя.';
+    return 'Это не число. Примеры: 0,5; 3/4; 2·10³.';
   }
   // Список: разделители — пробел, «;», перевод строки и запятая перед пробелом.
   // Запятая внутри числа — десятичная; две и более в одном куске («1,2,3») — это перечисление.
@@ -128,7 +155,7 @@ window.CE = (function () {
       const split = tok.split(',').length > 2 || (tok.includes('.') && tok.includes(','));
       for (const part of (split ? tok.split(',') : [tok])) {
         if (!part) continue;
-        const x = parseNum(part);
+        const x = parsePlain(part);
         if (Number.isFinite(x)) values.push(x); else bad.push(part);
       }
     }
@@ -141,6 +168,30 @@ window.CE = (function () {
     let m = BigInt(int + frac), k = frac.length - Number(e || 0);
     if (k < 0) { m *= BigInt(10) ** BigInt(-k); k = 0; }
     return { m, k };
+  }
+
+  // ---- единицы полей: [{u:'м/с',k:1},{u:'км/ч',k:1/3.6}], первая — СИ, значение_СИ = введённое·k ----
+  // округление до 15 (14) значащих срезает шум double: 36 км/ч — ровно 10 м/с
+  const toSI = (x, k) => Number((x * k).toPrecision(15));
+  const fromSI = (x, k) => Number((x / k).toPrecision(14));
+  // Единица для неудобного ответа (< 0,01 или ≥ 10⁴): самая крупная, в которой число не меньше 0,1.
+  // Только десятичные приставки: переводить скорость света в км/ч или давление в атм никто не просил.
+  function autoUnit(x, units) {
+    const a = Math.abs(x);
+    if (!Number.isFinite(x) || a === 0 || (a >= 0.01 && a < 1e4)) return null;
+    const fits = units.slice(1).filter(({ k }) => {
+      const lg = Math.log10(k), y = fromSI(a, k);
+      return Math.abs(lg - Math.round(lg)) < 1e-9 && y >= 0.1 && y < 1e4;
+    });
+    return fits.sort((p, q) => q.k - p.k)[0] || null;
+  }
+
+  // ---- обозначения: одновременная замена целых латинских/греческих символов с индексами ----
+  // HTML-теги и &сущности; пропускаются; единицы в текстах кириллические и под замену не попадают.
+  function notate(map, html) {
+    if (!map || typeof html !== 'string') return html;
+    return html.replace(/<[^>]*>|&[a-z]+;|[A-Za-z\u0370-\u03ff]+[₀-₉ᵢₒ]*/g,
+      t => Object.prototype.hasOwnProperty.call(map, t) ? map[t] : t);
   }
 
   // ---- ленивый загрузчик тяжёлых библиотек (CAS и т.п.) ----
@@ -161,7 +212,7 @@ window.CE = (function () {
     return _scripts[src];
   }
 
-  return { CATEGORIES, registry, byId, register, fmt, snap, sci, needsSci, step, parseNum, parseList, toDecimal, loadScript };
+  return { CATEGORIES, registry, byId, register, fmt, snap, sci, needsSci, step, parseNum, numError, parseList, toSI, fromSI, autoUnit, notate, toDecimal, loadScript };
 })();
 
 /* ============================================================
