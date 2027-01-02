@@ -63,6 +63,48 @@ window.CE = (function () {
     return Math.abs(x) <= (rel || 1e-12) * Math.abs(scale) ? 0 : x;
   }
 
+  // ---- «Решение по шагам» ----
+  // Шаги вставляются как HTML: числа — через n/p/r/m, любой текст пользователя — через esc.
+  const step = (function () {
+    const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const paren = s => /^[-−]|·/.test(s) ? `(${s})` : s;
+    // введённое число — без округления
+    function n(x) {
+      const a = Math.abs(x);
+      if (!Number.isFinite(x) || a === 0) return fmt(x);
+      if (a < 1e-3 || (a >= 1e12 && !Number.isSafeInteger(x))) {
+        const [m, e] = x.toExponential().split('e');
+        return m.replace('.', ',') + '·10' + String(Number(e)).replace('-', '⁻').replace(/\d/g, d => SUP[d]);
+      }
+      return x.toLocaleString('ru-RU', { maximumFractionDigits: 18 });
+    }
+    // ответ — ровно так, как его показывает карточка результата
+    const r = (x, d) => d === undefined && window.fmt ? window.fmt(x) : fmt(x, d);
+    // промежуточное число: 6 знаков, шум double срезан
+    const m = x => fmt(Number.isFinite(x) ? Number(x.toPrecision(14)) : x);
+    const back = s => {
+      const [k, e] = s.replace(/\s/g, '').replace(',', '.').split('·10');
+      return Number(k + (e ? 'e' + e.replace('⁻', '-').replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]/g, d => SUP.indexOf(d)) : ''));
+    };
+    // «=», если показано точное значение, иначе «≈»
+    const sign = (x, s) => Math.abs(back(s) - x) <= 1e-12 * Math.abs(x) ? '=' : '≈';
+    const eq = (x, d) => { const s = r(x, d); return sign(x, s) + ' ' + s; };
+    const eqm = (x, pre = '', post = '') => { const s = m(x); return `${sign(x, s)} ${pre}${pre || post ? paren(s) : s}${post}`; };
+    const shown = o => o.text !== undefined ? '= ' + esc(o.text) : eq(o.value, o.digits) + (o.unit ? ' ' + o.unit : '');
+    return {
+      esc, n, r, m, eq, eqm, shown,
+      p: x => paren(n(x)),
+      pm: x => paren(m(x)),
+      // длинный ряд: начало … конец
+      cut: (arr, sep, max = 12) => (arr.length <= max ? arr : [...arr.slice(0, max - 2), '…', arr[arr.length - 1]]).join(sep),
+      // pairs: [обозначение, выход]; ответа нет (∞, NaN) → нет и решения
+      done(steps, ...pairs) {
+        if (pairs.some(([, o]) => o.text === undefined && !Number.isFinite(o.value))) return undefined;
+        return [...steps, 'Ответ: ' + pairs.map(([s, o]) => `<b>${s} ${shown(o)}</b>`).join('; ')];
+      },
+    };
+  })();
+
   // ---- разбор ввода (единый для полей и списков) ----
   // Одно число: десятичная запятая или точка, разряды пробелами («1 000», «12 345,6»).
   // Всё остальное — NaN.
@@ -119,7 +161,7 @@ window.CE = (function () {
     return _scripts[src];
   }
 
-  return { CATEGORIES, registry, byId, register, fmt, snap, sci, needsSci, parseNum, parseList, toDecimal, loadScript };
+  return { CATEGORIES, registry, byId, register, fmt, snap, sci, needsSci, step, parseNum, parseList, toDecimal, loadScript };
 })();
 
 /* ============================================================
