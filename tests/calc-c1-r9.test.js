@@ -74,14 +74,15 @@ test('R9 шаги перевода: деление на 3,6, степени де
 test('R9 все единицы полей: первая — СИ и равна unit, коэффициенты верные', () => {
   const k = { мВ: 1e-3, кВ: 1e3, мА: 1e-3, мкА: 1e-6, кОм: 1e3, МОм: 1e6, мВт: 1e-3, кВт: 1e3, кН: 1e3, г: 1e-3, т: 1e3,
     см: 1e-2, мм: 1e-3, км: 1e3, мкм: 1e-6, нм: 1e-9, 'см²': 1e-4, 'мм²': 1e-6, л: 1e-3, 'см³': 1e-6, 'г/см³': 1000,
-    кПа: 1e3, МПа: 1e6, атм: 101325, 'мм рт. ст.': 133.322, кГц: 1e3, МГц: 1e6, 'км/ч': 1 / 3.6, мин: 60, ч: 3600, кДж: 1000 };
+    кПа: 1e3, МПа: 1e6, атм: 101325, 'мм рт. ст.': 133.322, кГц: 1e3, МГц: 1e6, 'км/ч': 1 / 3.6, мин: 60, ч: 3600, кДж: 1000, МДж: 1e6 };
   for (const c of CALCS.filter(c => c.cat === 'physics')) for (const f of c.fields) {
     if (!f.units) continue;
     assert.deepEqual([f.units[0].u, f.units[0].k], [f.unit, 1], c.id + f.k);
     for (const u of f.units.slice(1)) assert.ok(Math.abs(k[u.u] / u.k - 1) < 1e-12, `${c.id}.${f.k} ${u.u}`);
   }
   for (const s of ['ohms-law V I R', 'electric-power P V I', 'newton-second F m', 'free-fall h', 'projectile v0', 'potential-energy m h',
-    'density m V rho', 'pressure F A P', 'wave v f lam', 'thin-lens d0 di f']) {
+    'density m V rho', 'pressure F A P', 'wave v f lam', 'thin-lens d0 di f',
+    'kinematics v0 v t s', 'kinetic-energy E m v']) {
     const [id, ...keys] = s.split(' ');
     for (const key of keys) assert.ok(calc(id).fields.find(f => f.k === key).units, `${id}.${key}`);
   }
