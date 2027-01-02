@@ -524,3 +524,35 @@ h1.tb-title{ font-family:inherit; margin:0; }
 /* пояснение под ответом и поле с нечитаемым вводом */
 .res-note{ margin-top:14px; font-size:.9rem; line-height:1.45; color:var(--ink-2); overflow-wrap:anywhere; }
 .field input[aria-invalid="true"], .field textarea[aria-invalid="true"]{ outline:2px solid #d0453a; outline-offset:2px; border-radius:8px; }
+
+/* график, типичная ошибка, задача (js/ref.js) */
+.ref-b{ padding:8px 16px 14px; font-size:.95rem; line-height:1.55; overflow-wrap:anywhere; }
+.ref-b p{ margin:8px 0 0; color:var(--ink-2); }
+.ref-b p b,#ref_q{ color:var(--ink); }
+.dt-col .ref{ margin-top:0; }
+.rg{ display:block; width:100%; max-width:520px; height:auto; margin:0 auto; font-family:inherit; }
+.rg text{ font-size:12px; fill:var(--ink); paint-order:stroke; stroke:var(--surface); stroke-width:3px; stroke-linejoin:round; }
+.rg .rg-n{ font-size:11px; fill:var(--ink-2); }
+.rg .rg-l{ font-weight:600; }
+.rg-gr{ stroke:var(--line-2); }
+.rg-ax{ stroke:var(--ink-2); stroke-width:1.3; }
+.rg-line{ fill:none; stroke:var(--accent); stroke-width:2.4; stroke-linejoin:round; stroke-linecap:round; }
+.rg-tan{ fill:none; stroke:var(--c-physics); stroke-width:2; stroke-dasharray:6 4; }
+.rg-dash{ stroke:var(--ink-3); stroke-dasharray:3 3; }
+.rg-mark{ stroke:var(--c-physics); stroke-width:2; }
+.rg-fill{ fill:color-mix(in srgb,var(--accent) 24%, transparent); }
+.rg-fill2{ fill:color-mix(in srgb,var(--c-physics) 30%, transparent); }
+.rg-neg{ fill:color-mix(in srgb,var(--c-health) 26%, transparent); }
+.rg-tri{ fill:color-mix(in srgb,var(--accent) 16%, transparent); stroke:var(--accent); stroke-width:2.2; stroke-linejoin:round; }
+.rg-box{ fill:none; stroke:var(--line); }
+.rg-cut{ stroke:var(--ink-3); stroke-width:.8; }
+.rg-hide{ fill:var(--surface); }
+.rg-pt{ fill:var(--accent); stroke:var(--surface); stroke-width:1.5; }
+.rg-pt2{ fill:var(--c-physics); stroke:var(--surface); stroke-width:1.5; }
+.ref-row{ display:flex; align-items:center; gap:8px; margin-top:12px; }
+.ref-row input{ flex:1; min-width:0; font:inherit; font-size:1.06rem; color:var(--field-fg); background:var(--field); border:1px solid var(--line); border-radius:10px; padding:9px 11px; }
+.ref-row .unit{ color:var(--ink-2); }
+.ref-row button{ flex:none; font:inherit; font-weight:600; color:var(--ink); background:var(--accent-soft); border:1px solid color-mix(in srgb,var(--accent) 40%, transparent); border-radius:10px; padding:9px 14px; cursor:pointer; }
+.ref-ans{ margin-top:12px; padding:2px 12px 10px; border-radius:10px; background:var(--field); }
+.ref-ans.right{ background:color-mix(in srgb,var(--ok) 13%, transparent); }
+.ref-ans.wrong{ background:color-mix(in srgb,var(--warn) 14%, transparent); }

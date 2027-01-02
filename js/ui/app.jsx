@@ -149,6 +149,54 @@ function StepsCard({steps, open, setOpen}){
     </div>
   );
 }
+/* График, типичная ошибка и задача (js/ref.js) — только у этих калькуляторов; файл догружается при показе. */
+const REF_IDS = ['kinematics','kinetic-energy','ohms-law','wave','triangle-area','derivative-symbolic','percentage','quadratic','descriptive','fractions'];
+function RefBlocks({calc, fields, raw, res}){
+  const [, force] = useState(0);
+  const on = REF_IDS.includes(calc.id);
+  useEffect(()=>{
+    if(!on || window.CE_REF || !window.CE || !CE.loadScript) return;
+    let alive=true;
+    CE.loadScript('/js/ref.js?v='+(window.CE_REF_VER||'')).then(()=>{ if(alive) force(n=>n+1); }).catch(()=>{});
+    return ()=>{ alive=false; };
+  },[calc.id]); // eslint-disable-line
+  const ref = on && window.CE_REF && window.CE_REF[calc.id], def = window.CE && CE.byId[calc.id];
+  let stored=''; try{ stored=localStorage.getItem('ce_notation')||''; }catch(e){}
+  const notation = /ib/.test(stored) ? 'ib' : 'ege';
+  const ready = !!(ref && def && calc.fields && res && res.outputs && !res.error);
+  const html = React.useMemo(()=>{
+    if(!ready) return null;
+    const v = window.CE_REF_VALS(fields, def.inputs, raw), a = [v, res, {notation}];
+    return { graph:ref.graph(...a), cap:ref.cap(...a), mistake:ref.mistake(...a) };
+  },[ready, calc.id, notation, JSON.stringify(raw)]); // eslint-disable-line
+  if(!ref) return null;
+  return (
+    <>
+      { html && html.graph && <section className="card ref" data-ref="graph"><div className="card-h">На графике</div>
+        <div className="ref-b"><div dangerouslySetInnerHTML={{__html:html.graph}}/><p dangerouslySetInnerHTML={{__html:html.cap}}/></div></section> }
+      { html && html.mistake && <section className="card ref" data-ref="mistake"><div className="card-h">Типичная ошибка</div>
+        <div className="ref-b" dangerouslySetInnerHTML={{__html:html.mistake}}/></section> }
+      <RefTask key={calc.id} task={ref.task}/>
+    </>
+  );
+}
+function RefTask({task}){
+  const [val,setVal] = useState('');
+  const [ans,setAns] = useState(null);
+  return (
+    <section className="card ref" data-ref="task"><div className="card-h">Проверьте себя</div>
+      <form className="ref-b" onSubmit={e=>{ e.preventDefault(); setAns(window.CE_REF_CHECK(task,val)); }}>
+        <p id="ref_q">{task.text}</p>
+        <div className="ref-row">
+          <input id="ref_ans" aria-label="Ваш ответ" aria-describedby="ref_q" value={val} placeholder="ваш ответ" autoComplete="off" onChange={e=>{ setVal(e.target.value); setAns(null); }}/>
+          { task.unit && <span className="unit">{task.unit}</span> }
+          <button type="submit">Проверить</button>
+        </div>
+        <div role="status">{ ans && <div className={'ref-ans '+ans.kind} dangerouslySetInnerHTML={{__html:ans.html}}/> }</div>
+      </form>
+    </section>
+  );
+}
 function Explain({html}){ if(!html) return null; return <div className="explain" dangerouslySetInnerHTML={{__html:html}}/>; }
 function Faq({items}){
   if(!items || !items.length) return null;
@@ -469,6 +517,7 @@ function CalcScreenM({calc, nav, fav, toggleFav, pushRecent, showToast, scrollRe
                 <InputsCard fields={fields} raw={raw} setF={setF} invalid={invalid}/>
                 <ResultCard hero={hero} rest={rest} res={res} loading={loading} booting={booting} onCopy={()=>copyVal(hero,showToast)}/>
                 <StepsCard steps={res&&res.steps} open={openSteps} setOpen={setOpenSteps}/>
+                <RefBlocks calc={calc} fields={fields} raw={raw} res={res}/>
                 <Explain html={calc.explain}/>
                 <Article id={calc.id}/>
                 <Faq items={calc.faq}/>
@@ -618,6 +667,7 @@ function CalcDetailD({calc, nav, fav, toggleFav, pushRecent, showToast}){
             <div className="dt-col">
               <ResultCard hero={hero} rest={rest} res={res} loading={loading} booting={booting} onCopy={()=>copyVal(hero,showToast)}/>
               <StepsCard steps={res&&res.steps} open={openSteps} setOpen={setOpenSteps}/>
+              <RefBlocks calc={calc} fields={fields} raw={raw} res={res}/>
               <Explain html={calc.explain}/>
             </div>
           </div> }
