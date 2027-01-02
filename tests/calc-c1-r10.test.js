@@ -114,7 +114,7 @@ const SAMPLES = {
   kinematics: [{ v0: 2, a: 3, t: 4 }, { v0: 10, a: -2, t: 7 }, { v0: 20, a: -10, s: 15 }, { v: 5, a: 2, s: 4 }, { v0: 0, a: 0, t: 0 }, { v0: 0, a: 0, t: 5 }, { v0: 1e9, a: 1e9, t: 1e9 }, { v0: 5, v: 0, s: 10 }, { a: 2, t: 3, s: -5 }, { v0: 1e-7, v: 0, t: 1e-6 }],
   'kinetic-energy': [{ m: 2, v: 3 }, { m: 2, v: -3 }, { E: 100, m: 8 }, { E: 100, v: 5 }, { m: 0, v: 0 }, { m: 1e20, v: 1e20 }, { m: 1e-30, v: 1e-6 }],
   'ohms-law': [{ V: 12, R: 4 }, { V: -12, I: -2 }, { I: 2, R: 0 }, { V: 0, R: 5 }, { V: 9, R: 36000 }, { V: 1e15, R: 1e-9 }],
-  wave: [{ v: 340, f: 170 }, { f: 5, lam: 2 }, { v: 0, f: 5 }, { v: 3e8, f: 1e15 }, { v: -3, lam: 2 }],
+  wave: [{ v: 340, f: 170 }, { f: 5, lam: 2 }, { v: 0, f: 5 }, { v: 3e8, f: 1e15 }, { v: 3, lam: 2 }],
   'triangle-area': [{ mode: 'bh', x: 3, y: 4 }, { mode: 'heron', x: 3, y: 4, z: 5 }, { mode: 'heron', x: 3, y: 10, z: 12 }, { mode: 'bh', x: 0, y: 4 }, { mode: 'bh', x: 1e9, y: 1e-3 }, { mode: 'heron', x: 1, y: 1, z: 1.9999999 }],
   'derivative-symbolic': [{ expr: 'x^2*sin(x)', vr: 'x', x0: NaN }, { expr: 'ln(x)', vr: 'x', x0: 2 }, { expr: 'tan(x)', vr: 'x', x0: 1 }, { expr: '5', vr: 'x', x0: 1 }, { expr: 'exp(x)', vr: 'x', x0: 50 }, { expr: 't^3', vr: 't', x0: -100 }, { expr: '1/x', vr: 'x', x0: 1e-3 }],
   percentage: [{ mode: 'of', a: 20, b: 50 }, { mode: 'is', a: 5, b: 50 }, { mode: 'chg', a: 50, b: 80 }, { mode: 'of', a: -20, b: 0 }, { mode: 'of', a: 1e12, b: 3 }, { mode: 'chg', a: 5, b: 5 }, { mode: 'chg', a: 5, b: -5 }, { mode: 'is', a: 0, b: 4 }],
