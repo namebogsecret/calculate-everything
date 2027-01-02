@@ -6,6 +6,8 @@ rc=0
 echo "== node:test =="
 timeout 120 node --test tests/*.test.js 2>&1 | grep -E "^# (tests|pass|fail)|^not ok" || true
 timeout 120 node --test tests/*.test.js >/dev/null 2>&1 || rc=1
+echo "== pages_wait =="
+if python3 tests/test_pages_wait.py 2>&1 | tail -1 | grep -qx OK; then echo "pages_wait: OK"; else echo "FAIL pages_wait"; rc=1; fi
 echo "== playwright smoke =="
 PY="${PY:-$HOME/.venv/playwright/bin/python}"
 out=$(timeout 240 "$PY" tests/smoke_physics_test.py 2>&1); src=$?
