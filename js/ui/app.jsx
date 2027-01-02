@@ -134,7 +134,7 @@ function copyVal(hero, showToast){ if(!hero) return; const txt= typeof hero.valu
 function InputsCard({calc, fields, raw, setF, errors, notation, setNotation}){
   const same=!calc.notation;
   return (
-    <div className="card">
+    <div className={'card'+(fields.some(f=>f.units)?' stacked':'')}>
       <div className="card-h">Данные</div>
       { calc.cat==='physics' && <div className="notation" role="group" aria-label="Обозначения величин">
           <span className="notation-l">Обозначения{ same && <small>на этой странице одинаковые</small> }</span>

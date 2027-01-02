@@ -538,8 +538,17 @@ h1.tb-title{ font-family:inherit; margin:0; }
 .field-err{ flex:1 0 100%; color:#b3362c; font-size:.84rem; line-height:1.35; text-align:right; }
 .field.col .field-err{ text-align:left; }
 :root[data-theme="dark"] .field-err, [data-theme="dark"] .field-err{ color:#ff9a90; }
-.notation{ display:flex; align-items:center; justify-content:space-between; gap:12px; padding:8px 16px; }
+/* узкая колонка: кнопка «Копировать» уходит вниз, число не рвётся посередине */
+.res-main{ flex-wrap:wrap; }
+.res-main > div:first-child{ flex:1 1 120px; }
+.notation{ display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; padding:8px 16px; }
 .notation-l{ font-size:.9rem; color:var(--ink-2); }
 .notation-l small{ display:block; font-size:.76rem; color:var(--ink-3); }
-.notation .seg{ flex:0 0 168px; }
+.notation .seg{ flex:1 1 120px; max-width:180px; }
+/* с единицей и «±» полю тесно рядом с подписью: подпись сверху */
+.stacked .field:not(.unit-field){ flex-direction:column; align-items:stretch; gap:5px; }
+.stacked .field > label{ width:auto; }
+.stacked .unit-field > label{ width:1px; }
+.stacked .field > .inwrap{ flex:none; }
+.stacked .field-err{ flex:none; }
 .res-si{ margin-top:5px; font-size:.86rem; color:var(--ink-2); overflow-wrap:anywhere; }
