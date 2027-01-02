@@ -259,7 +259,7 @@
       ],
       compute(v) {
         if ([v.v0, v.ang, v.g].some(Number.isNaN)) return { note: 'Введите v₀ и угол.' };
-        if (v.v0 < 0) return { error: 'Скорость v₀ — модуль, она не может быть отрицательной.' };
+        if (v.v0 < 0) return { error: 'Скорость v₀ — модуль, она не может быть отрицательной.', field: 'v0' };
         if (v.ang < 0 || v.ang > 90) return { error: 'Угол к горизонту — от 0° до 90°.' };
         if (v.g <= 0) return { error: 'Ускорение g должно быть больше нуля.' };
         const r = v.ang * Math.PI / 180;
@@ -334,7 +334,7 @@
       ],
       compute(v) {
         if ([v.m, v.h, v.g].some(Number.isNaN)) return { note: 'Введите массу и высоту.' };
-        if (v.m < 0) return { error: 'Масса не может быть отрицательной.' };
+        if (v.m < 0) return { error: 'Масса не может быть отрицательной.', field: 'm' };
         const E = v.m * v.g * v.h;
         const outputs = [{ label: 'Потенциальная энергия', value: E, unit: 'Дж', primary: true }];
         const { n, p, eq, done } = window.CE.step;

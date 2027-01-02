@@ -139,7 +139,8 @@ def format_tests(page, base):
     open_calc(page, base, "ohms-law")
     fill(page, {"V": "9", "R": "36000", "I": ""})
     st = state(page)
-    check("R4 9 В / 36000 Ом → 2,5·10⁻⁴ А", norm(st["hero"]) == "2,5·10⁻⁴А", st["hero"])
+    # с правки 9 крупно — удобная единица, значение в СИ обязано стоять рядом
+    check("R4 9 В / 36000 Ом → 0,25 мА, в СИ 2,5·10⁻⁴ А", norm(st["hero"]) == "0,25мА" and "вСИ:2,5·10⁻⁴А" in norm(st["text"]), st["text"])
 
     open_calc(page, base, "sphere")
     fill(page, {"r": "0,02"})
