@@ -49,6 +49,144 @@
     ], [s(m), out]);
   }
 
+  // Равноускоренное движение: любые три из v₀, v, a, t, s → остальные две (и путь).
+  // sol в ответе — все подходящие движения, по ним строится график (js/ref.js).
+  const KIN = { v0: ['v₀', 'м/с', 'Начальная скорость v₀'], v: ['v', 'м/с', 'Конечная скорость v'], a: ['a', 'м/с²', 'Ускорение a'], t: ['t', 'с', 'Время t'], s: ['s', 'м', 'Перемещение s (проекция на ось)'] };
+  // путь ≠ перемещение, если скорость меняет знак внутри [0, t] (тело развернулось)
+  function kinPath(q) {
+    const tStop = q.a !== 0 ? -q.v0 / q.a : NaN, turn = tStop > 0 && tStop < q.t * (1 - 1e-12); // остановка ровно в конце — не разворот
+    const s1 = turn ? -q.v0 * q.v0 / (2 * q.a) : NaN;
+    return { tStop, turn, s1, path: turn ? Math.abs(s1) + Math.abs(q.s - s1) : Math.abs(q.s) };
+  }
+  function kinPathSteps(q, k, i) {
+    const { n, p, m, pm, eq, eqm } = window.CE.step, j = i || '', o = j ? '′' : '₁'; // при двух случаях t₁ уже занято
+    if (!k.turn) return [`Тело не меняет направления, поэтому путь равен модулю перемещения: ℓ${j} = |s| ${eq(k.path)} м`];
+    const g = x => (String(x).length > 12 ? pm(x) : p(x)), g0 = x => (String(x).length > 12 ? m(x) : n(x)); // найденное число — без хвоста double
+    return [
+      `Разворот (v = 0): t${o} = −v₀/a = −${g(q.v0)} м/с / (${g(q.a)} м/с²) ${eqm(k.tStop)} с — раньше, чем t, поэтому путь больше перемещения`,
+      `Перемещение до разворота: s${o} = −v₀²/(2a) = −(${g0(q.v0)} м/с)² / (2 · ${g(q.a)} м/с²) ${eqm(k.s1)} м`,
+      `Путь: ℓ${j} = |s${o}| + |s − s${o}| = |${m(k.s1)}| + |${m(q.s)} − ${pm(k.s1)}| ${eq(k.path)} м`,
+    ];
+  }
+  function kinematics(x) {
+    const { snap, step } = window.CE, { n, p, m, pm, eq, eqm, done } = step;
+    const known = Object.keys(KIN).filter(k => Number.isFinite(x[k])), miss = Object.keys(KIN).filter(k => !known.includes(k));
+    if (known.length < 3) return { note: 'Введите любые три величины из пяти — например v₀, a и t. Остальные две найду.' };
+    if (known.length > 3) return { note: 'Задано больше трёх величин. Очистите лишние поля: нужно ровно три, остальное посчитаю.' };
+    if (x.t < 0) return { error: 'Время t не может быть отрицательным.' };
+    const { v0, v, a, t, s } = x, key = miss.join();
+    const any = why => ({ error: `${why} Подходит бесконечно много вариантов — однозначного ответа нет.` });
+    const no = why => ({ error: `${why} Такого движения не бывает — проверьте числа и знаки.` });
+    const past = tt => no(`Получается время ${F(tt)} с, а время не может быть отрицательным.`);
+    const sub = { v0: `${p(v0)} м/с`, v: `${p(v)} м/с`, a: `${p(a)} м/с²`, t: `${p(t)} с`, s: `${p(s)} м` };
+    let sol = [], st = [], note;
+    if (key === 'v,s') {
+      sol = [{ v0, a, t, v: snap(v0 + a * t, v0), s: snap(v0 * t + 0.5 * a * t * t, v0 * t) }];
+      st = ['Формулы: v = v₀ + a·t; s = v₀·t + a·t²/2',
+        `Подставим: v = ${sub.v0} + ${sub.a} · ${sub.t} ${eq(sol[0].v)} м/с`,
+        `Подставим: s = ${sub.v0} · ${sub.t} + ${sub.a} · (${n(t)} с)² / 2 ${eq(sol[0].s)} м`];
+    } else if (known.includes('t')) {
+      // время известно: система линейная, решение одно
+      if (t === 0) {
+        if (key === 'v0,s') {
+          sol = [{ v0: v, v, a, t, s: 0 }];
+          st = ['Формулы: v₀ = v − a·t; s = v·t − a·t²/2', `За время 0 с ничего не изменилось: v₀ = v ${eq(v)} м/с, s = 0 м`];
+        } else if (known.includes('s') ? s === 0 : v0 === v) return any('Время равно 0 — движение ещё не началось, найти остальное не из чего.');
+        else return no(known.includes('s') ? 'За время 0 с тело не может сместиться.' : 'За время 0 с скорость не может измениться.');
+      } else if (key === 'a,s') {
+        const A = (v - v0) / t, S = snap((v0 + v) * t / 2, v0 * t);
+        sol = [{ v0, v, t, a: A, s: S }];
+        st = ['Формулы: a = (v − v₀)/t; s = (v₀ + v)/2 · t', `Подставим: a = (${sub.v} − ${sub.v0}) / ${sub.t} ${eq(A)} м/с²`,
+          `Подставим: s = (${sub.v0} + ${sub.v}) / 2 · ${sub.t} ${eq(S)} м`];
+      } else if (key === 'v0,s') {
+        const V = snap(v - a * t, v), S = snap(v * t - 0.5 * a * t * t, v * t);
+        sol = [{ v0: V, v, a, t, s: S }];
+        st = ['Формулы: v = v₀ + a·t, откуда v₀ = v − a·t; s = v·t − a·t²/2', `Подставим: v₀ = ${sub.v} − ${sub.a} · ${sub.t} ${eq(V)} м/с`,
+          `Подставим: s = ${sub.v} · ${sub.t} − ${sub.a} · (${n(t)} с)² / 2 ${eq(S)} м`];
+      } else if (key === 'v,a') {
+        const A = snap(2 * (s - v0 * t), 2 * v0 * t) / (t * t), V = snap(2 * s / t - v0, v0);
+        sol = [{ v0, v: V, a: A, t, s }];
+        st = ['Формула: s = v₀·t + a·t²/2, откуда a = 2(s − v₀·t)/t²', `Подставим: a = 2 · (${sub.s} − ${sub.v0} · ${sub.t}) / (${n(t)} с)² ${eq(A)} м/с²`,
+          `Из s = (v₀ + v)/2 · t выразим v = 2s/t − v₀ = 2 · ${sub.s} / ${sub.t} − ${sub.v0} ${eq(V)} м/с`];
+      } else if (key === 'v0,a') {
+        const A = snap(2 * (v * t - s), 2 * v * t) / (t * t), V = snap(2 * s / t - v, v);
+        sol = [{ v0: V, v, a: A, t, s }];
+        st = ['Формула: s = (v₀ + v)/2 · t, откуда v₀ = 2s/t − v', `Подставим: v₀ = 2 · ${sub.s} / ${sub.t} − ${sub.v} ${eq(V)} м/с`,
+          `Ускорение: a = (v − v₀)/t = 2(v·t − s)/t² = 2 · (${sub.v} · ${sub.t} − ${sub.s}) / (${n(t)} с)² ${eq(A)} м/с²`];
+      } else {
+        const V0 = snap(s / t - a * t / 2, s / t), V = snap(s / t + a * t / 2, s / t);
+        sol = [{ v0: V0, v: V, a, t, s }];
+        st = ['Формула: s = v₀·t + a·t²/2, откуда v₀ = s/t − a·t/2', `Подставим: v₀ = ${sub.s} / ${sub.t} − ${sub.a} · ${sub.t} / 2 ${eq(V0)} м/с`,
+          `Конечная скорость: v = v₀ + a·t = s/t + a·t/2 = ${sub.s} / ${sub.t} + ${sub.a} · ${sub.t} / 2 ${eq(V)} м/с`];
+      }
+    } else if (key === 't,s') {
+      if (a === 0) return v === v0 ? any('Ускорение 0 и скорость не меняется — время может быть любым.') : no('При ускорении 0 скорость не меняется, а у вас v и v₀ разные.');
+      const T = (v - v0) / a || 0;
+      if (T < 0) return past(T);
+      const S = (v - v0) * (v + v0) / (2 * a) || 0;
+      sol = [{ v0, v, a, t: T, s: S }];
+      st = ['Формулы: t = (v − v₀)/a; s = (v² − v₀²)/(2a)', `Подставим: t = (${sub.v} − ${sub.v0}) / (${sub.a}) ${eq(T)} с`,
+        `Подставим: s = ((${n(v)} м/с)² − (${n(v0)} м/с)²) / (2 · ${sub.a}) ${eq(S)} м`];
+    } else if (key === 'a,t') {
+      if (v0 + v === 0) return s === 0 ? any(v === 0 ? 'Тело стояло и осталось на месте — время может быть любым.' : 'Тело вернулось в начало с той же по величине скоростью — так бывает при любом времени.')
+        : no(v === 0 ? 'При постоянном ускорении тело, у которого скорость и в начале, и в конце равна 0, всё время стояло.' : 'Если v = −v₀, тело вернулось в начало и s должно быть 0.');
+      if (s === 0) return v === v0 ? any('Перемещение 0 при той же скорости — это самое начало движения, ускорение может быть любым.') : no('При s = 0 скорость может быть только v₀ (начало) или −v₀ (возврат).');
+      const T = 2 * s / (v0 + v), A = (v - v0) * (v + v0) / (2 * s) || 0;
+      if (T < 0) return past(T);
+      sol = [{ v0, v, a: A, t: T, s }];
+      st = ['Формулы: s = (v₀ + v)/2 · t, откуда t = 2s/(v₀ + v); a = (v² − v₀²)/(2s)', `Подставим: t = 2 · ${sub.s} / (${sub.v0} + ${sub.v}) ${eq(T)} с`,
+        `Подставим: a = ((${n(v)} м/с)² − (${n(v0)} м/с)²) / (2 · ${sub.s}) ${eq(A)} м/с²`];
+    } else {
+      // известны одна скорость, a и s: квадратное уравнение на время
+      const fwd = known.includes('v0'), c = fwd ? v0 : v, A = fwd ? a : -a;   // обратное движение — то же уравнение с −a
+      const g = fwd ? 'v₀' : 'v', h = fwd ? 'v' : 'v₀';                          // g — известная скорость, h — искомая
+      const make = (w, T) => (fwd ? { v0, v: w, a, t: T, s } : { v0: w, v, a, t: T, s });
+      if (a === 0) {
+        if (c === 0) return s === 0 ? any('Тело стоит на месте — время может быть любым.') : no('Скорость 0 и ускорение 0: тело стоит и сместиться не может.');
+        const T = s / c || 0;
+        if (T < 0) return past(T);
+        sol = [make(c, T)];
+        st = [`Ускорение 0 — скорость не меняется: v = v₀ ${eq(c)} м/с`, `Формула: s = ${g}·t, откуда t = s/${g} = ${sub.s} / (${n(c)} м/с) ${eq(T)} с`];
+      } else {
+        const D = snap(c * c + 2 * A * s, c * c), far = F(-c * c / (2 * A));
+        if (D < 0) return no(fwd ? `Тело не доберётся до этой точки: оно остановится и повернёт назад уже при s = ${far} м.` : `Под корнем получается v₀² = v² − 2as ${eqm(D)} — меньше нуля.`);
+        const r = Math.sqrt(D), viaP = c >= 0 ? (c + r ? 2 * s / (c + r) : 0) : (r - c) / A, viaM = c >= 0 ? -(c + r) / A : -2 * s / (r - c);
+        const all = (r === 0 ? [[0, -c / A]] : [[r, viaP], [-r, viaM]]).map(([w, T]) => [w, T || 0]);
+        const ok = all.filter(([, T]) => T >= 0).sort((p1, p2) => p1[1] - p2[1]);
+        if (!ok.length) return past(Math.max(...all.map(q => q[1])));
+        sol = ok.map(([w, T]) => make(w, T));
+        st = ['Формула без времени: v² = v₀² + 2a·s' + (fwd ? '' : ', откуда v₀² = v² − 2a·s'),
+          `Подставим: ${h}² = (${n(c)} м/с)² ${fwd ? '+' : '−'} 2 · ${sub.a} · ${sub.s} ${eqm(D)} м²/с²`,
+          r === 0 ? `${h} = 0 м/с — корень один` : `Корней два: ${h} = ±√${pm(D)}, то есть ${m(r)} м/с или ${m(-r)} м/с`,
+          'Время для каждого корня: t = (v − v₀)/a'];
+        const two = ok.length > 1;
+        for (const [w, T] of all) {
+          const i = two ? (ok[0][0] === w ? '₁' : '₂') : '';
+          const [V, V0] = fwd ? [pm(w), p(c)] : [p(c), pm(w)];
+          st.push(`t${i} = (${V} м/с − ${V0} м/с) / (${sub.a}) ${eq(T)} с` + (T < 0 ? ' — не подходит: время не бывает отрицательным' : ''));
+        }
+        if (two) note = fwd ? 'Подходят два момента: тело проходит эту точку дважды — сначала туда, потом обратно после разворота.'
+          : 'Подходят два движения: начальная скорость могла быть направлена в любую сторону, условию отвечают оба.';
+      }
+    }
+    sol = sol.map(q => ({ ...q, ...kinPath(q) }));
+    if (sol.some(q => ![...Object.keys(KIN).map(k => q[k]), q.path].every(Number.isFinite))) return { error: 'Результат слишком велик для вычисления.' };
+    const outputs = [], pairs = [], old = key === 'v,s';
+    sol.forEach((q, i) => {
+      const j = sol.length > 1 ? '₁₂'[i] : '', put = (o, name) => { outputs.push(o); pairs.push([name + j, o]); };
+      for (const k of miss) put({ label: KIN[k][2] + (j && ` (случай ${i + 1})`), value: q[k], unit: KIN[k][1], primary: !old || k === 'v' }, KIN[k][0]);
+      const turned = q.turn && Math.abs(q.path - Math.abs(q.s)) > 1e-9 * Math.max(1, q.path);
+      put({ label: 'Пройденный путь' + (turned ? ` (разворот при t = ${F(q.tStop)} с)` : '') + (j && ` (случай ${i + 1})`), value: q.path, unit: 'м' }, 'ℓ');
+      if (j) st.push(`Случай ${i + 1}: t${j} ${eq(q.t)} с, ${KIN[miss.find(k => k !== "t")][0]}${j} ${eq(q[miss.find(k => k !== 't')])} м/с`);
+      st.push(...kinPathSteps(q, q, j));
+    });
+    return {
+      outputs, note, sol,
+      formula: known.includes('t') || key === 'v,s' ? 'v = v₀ + a·t&nbsp;&nbsp;|&nbsp;&nbsp;s = v₀·t + a·t²⁄2' : 'v = v₀ + a·t&nbsp;&nbsp;|&nbsp;&nbsp;v² = v₀² + 2a·s',
+      steps: done([`Дано: ${known.map(k => `${KIN[k][0]} = ${n(x[k])} ${KIN[k][1]}`).join(', ')}. Найти: ${miss.map(k => KIN[k][0]).join(', ')} и путь ℓ`, ...st], ...pairs),
+    };
+  }
+
   window.CE.register('physics', [
     {
       id: 'ohms-law', title: 'Закон Ома', title_en: "Ohm's Law",
@@ -137,46 +275,13 @@
       desc: 'v = v₀ + a·t и s = v₀·t + a·t²/2.',
       tags: ['кинематика', 'скорость', 'ускорение', 'путь', 'kinematics', 'velocity'],
       inputs: [
-        { key: 'v0', label: 'Начальная скорость v₀', unit: 'м/с', default: 0 },
-        { key: 'a', label: 'Ускорение a', unit: 'м/с²', default: 0 },
-        { key: 't', label: 'Время t', unit: 'с' },
+        { key: 'v0', label: 'Начальная скорость v₀', unit: 'м/с', optional: true, units: [{ u: 'м/с', k: 1 }, { u: 'км/ч', k: 1 / 3.6 }] },
+        { key: 'a', label: 'Ускорение a', unit: 'м/с²', optional: true },
+        { key: 't', label: 'Время t', unit: 'с', optional: true, units: [{ u: 'с', k: 1 }, { u: 'мин', k: 60 }, { u: 'ч', k: 3600 }] },
+        { key: 'v', label: 'Конечная скорость v', unit: 'м/с', optional: true, units: [{ u: 'м/с', k: 1 }, { u: 'км/ч', k: 1 / 3.6 }] },
+        { key: 's', label: 'Перемещение s', unit: 'м', optional: true, units: [{ u: 'м', k: 1 }, { u: 'см', k: 0.01 }, { u: 'км', k: 1000 }] },
       ],
-      compute(v) {
-        if ([v.v0, v.a, v.t].some(Number.isNaN)) return { note: 'Введите v₀, a и t.' };
-        if (v.t < 0) return { error: 'Время t не может быть отрицательным.' };
-        const vt = window.CE.snap(v.v0 + v.a * v.t, v.v0);
-        const s = window.CE.snap(v.v0 * v.t + 0.5 * v.a * v.t * v.t, v.v0 * v.t);
-        // Путь ≠ перемещение, если скорость меняет знак внутри [0, t] (тело развернулось)
-        const tStop = v.a !== 0 ? -v.v0 / v.a : NaN;
-        let path = Math.abs(s);
-        if (tStop > 0 && tStop < v.t) {
-          const sStop = v.v0 * tStop + 0.5 * v.a * tStop * tStop;
-          path = Math.abs(sStop) + Math.abs(s - sStop);
-        }
-        const outs = [
-          { label: 'Конечная скорость v', value: vt, unit: 'м/с', primary: true },
-          { label: 'Перемещение s (проекция на ось)', value: s, unit: 'м' },
-        ];
-        if (Math.abs(path - Math.abs(s)) > 1e-9 * Math.max(1, path)) outs.push({ label: `Пройденный путь (разворот при t = ${F(tStop)} с)`, value: path, unit: 'м' });
-        else outs.push({ label: 'Пройденный путь', value: path, unit: 'м' });
-        const { n, p, m, pm, eq, eqm, done } = window.CE.step;
-        const turn = tStop > 0 && tStop < v.t, s1 = turn ? -v.v0 * v.v0 / (2 * v.a) : NaN;
-        return {
-          outputs: outs,
-          formula: 'v = v₀ + a·t&nbsp;&nbsp;|&nbsp;&nbsp;s = v₀·t + a·t²⁄2',
-          steps: done([
-            `Дано: v₀ = ${n(v.v0)} м/с, a = ${n(v.a)} м/с², t = ${n(v.t)} с. Найти: v, s и путь ℓ`,
-            'Формулы: v = v₀ + a·t; s = v₀·t + a·t²/2',
-            `Подставим: v = ${p(v.v0)} м/с + ${p(v.a)} м/с² · ${p(v.t)} с ${eq(vt)} м/с`,
-            `Подставим: s = ${p(v.v0)} м/с · ${p(v.t)} с + ${p(v.a)} м/с² · (${n(v.t)} с)² / 2 ${eq(s)} м`,
-            ...(turn ? [
-              `Разворот (v = 0): t₁ = −v₀/a = −${p(v.v0)} м/с / (${p(v.a)} м/с²) ${eqm(tStop)} с — раньше, чем t, поэтому путь больше перемещения`,
-              `Перемещение до разворота: s₁ = −v₀²/(2a) = −(${n(v.v0)} м/с)² / (2 · ${p(v.a)} м/с²) ${eqm(s1)} м`,
-              `Путь: ℓ = |s₁| + |s − s₁| = |${m(s1)}| + |${m(s)} − ${pm(s1)}| ${eq(path)} м`,
-            ] : [`Тело не меняет направления, поэтому путь равен модулю перемещения: ℓ = |s| ${eq(path)} м`]),
-          ], ['v', outs[0]], ['s', outs[1]], ['ℓ', outs[2]]),
-        };
-      },
+      compute(v) { return kinematics(v); },
       explain: '<p>Кинематика равноускоренного движения по прямой. <code>v = v₀ + a·t</code>, <code>s = v₀·t + ½·a·t²</code>. При a&lt;0 — торможение.</p>',
       faq: [
         { q: 'Когда применимы эти формулы?', a: '<p>Только для прямолинейного движения с постоянным ускорением. Если ускорение меняется, формулы <code>v = v₀ + a·t</code> и <code>s = v₀·t + ½·a·t²</code> неприменимы.</p>' },
@@ -273,20 +378,31 @@
       desc: 'E = m·v²/2.',
       tags: ['энергия', 'кинетическая', 'kinetic energy', 'джоуль'],
       inputs: [
-        { key: 'm', label: 'Масса m', unit: 'кг' },
-        { key: 'v', label: 'Скорость v', unit: 'м/с' },
+        { key: 'm', label: 'Масса m', unit: 'кг', optional: true, units: [{ u: 'кг', k: 1 }, { u: 'г', k: 0.001 }, { u: 'т', k: 1000 }] },
+        { key: 'v', label: 'Скорость v', unit: 'м/с', optional: true, units: [{ u: 'м/с', k: 1 }, { u: 'км/ч', k: 1 / 3.6 }] },
+        { key: 'E', label: 'Энергия E', unit: 'Дж', optional: true, units: [{ u: 'Дж', k: 1 }, { u: 'кДж', k: 1000 }, { u: 'МДж', k: 1e6 }] },
       ],
-      compute(v) {
-        if (Number.isNaN(v.m) || Number.isNaN(v.v)) return { note: 'Введите массу и скорость.' };
-        if (v.m < 0) return { error: 'Масса не может быть отрицательной.' };
-        const E = 0.5 * v.m * v.v * v.v;
-        const outputs = [{ label: 'Кинетическая энергия', value: E, unit: 'Дж', primary: true }];
-        const { n, p, eq, done } = window.CE.step;
-        return { outputs, formula: 'E = m·v²⁄2', steps: done([
-          `Дано: m = ${n(v.m)} кг, v = ${n(v.v)} м/с. Найти: E`,
-          'Формула: E = m·v²/2',
-          `Подставим: E = ${p(v.m)} кг · (${n(v.v)} м/с)² / 2 ${eq(E)} Дж`,
-        ], ['E', outputs[0]]) };
+      compute(x) {
+        const { m, v, E } = x, miss = ['m', 'v', 'E'].filter(k => !Number.isFinite(x[k]));
+        if (miss.length > 1) return { note: 'Введите любые две величины из трёх — третью найду.' };
+        if (!miss.length) return { note: 'Заполнено всё — очистите одно поле, чтобы вычислить его.' };
+        if (m < 0) return { error: 'Масса не может быть отрицательной.' };
+        if (E < 0) return { error: 'Кинетическая энергия не может быть отрицательной: масса положительна, а скорость стоит в квадрате.' };
+        const { n, p, eq, eqm, done } = window.CE.step, k = miss[0];
+        const reply = (label, value, unit, given, st) => {
+          if (!Number.isFinite(value)) return { error: 'Результат слишком велик для вычисления.' };
+          const outputs = [{ label, value, unit, primary: true }];
+          return { outputs, formula: 'E = m·v²⁄2', steps: done([`Дано: ${given}. Найти: ${k}`, 'Формула: E = m·v²/2', ...st(eq(value))], [k, outputs[0]]) };
+        };
+        if (k === 'E') return reply('Кинетическая энергия', 0.5 * m * v * v, 'Дж', `m = ${n(m)} кг, v = ${n(v)} м/с`,
+          r => [`Подставим: E = ${p(m)} кг · (${n(v)} м/с)² / 2 ${r} Дж`]);
+        const zero = k === 'm' ? v === 0 : m === 0;
+        if (zero) return { error: E === 0 ? `Энергия 0 и ${k === 'm' ? 'скорость' : 'масса'} 0 — подойдёт любое значение, однозначного ответа нет.`
+          : k === 'm' ? 'Тело стоит (v = 0), а энергия не равна 0 — так не бывает.' : 'При массе 0 энергия не может быть больше 0 — так не бывает.' };
+        if (k === 'm') return reply('Масса m', 2 * E / v / v, 'кг', `E = ${n(E)} Дж, v = ${n(v)} м/с`,
+          r => ['Выразим искомую величину: m = 2E / v²', `Подставим: m = 2 · ${p(E)} Дж / (${n(v)} м/с)² ${r} кг`]);
+        return reply('Скорость v (по модулю)', Math.sqrt(2 * E / m), 'м/с', `E = ${n(E)} Дж, m = ${n(m)} кг`,
+          r => ['Выразим квадрат скорости: v² = 2E / m, значит v = √(2E / m)', `Подставим: v² = 2 · ${p(E)} Дж / ${p(m)} кг ${eqm(2 * E / m)} м²/с²`, `Извлечём корень: v = √(2E / m) ${r} м/с`]);
       },
       explain: '<p>Кинетическая энергия движущегося тела <code>E = ½mv²</code> (джоуль). Растёт как квадрат скорости — поэтому удвоение скорости учетверяет энергию (и тормозной путь).</p>',
       faq: [
