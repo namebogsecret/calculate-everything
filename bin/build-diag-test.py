@@ -126,7 +126,7 @@ def build_page():
     <section id="pt-app" aria-live="polite"><noscript><p>Для теста нужен включённый JavaScript.</p></noscript></section>
   </main>
   <div class="footer"><div class="footer-inner">
-      Calculate Everything · формула + пошаговое решение к каждому расчёту.
+      Calculate Everything · бесплатные калькуляторы с формулами и пояснениями.
       Физику и математику ведёт <a href="https://t.me/VladimirPodlevskikh" target="_blank" rel="noopener">Владимир</a> (МГУ, IB/AP/SAT), занятия онлайн.
     </div></div>
   <script src="/js/physics-test.js"></script>
