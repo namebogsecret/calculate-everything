@@ -97,9 +97,9 @@
       const a = panel({ x, y: rng([q.v0, q.v]), xl: 't', xu: 'с', yl: 'v', yu: 'м/с', draw(X, Y, b) {
         let s = '';
         const areas = still ? [] : q.turn ? [[0, q.tStop, q.s1], [q.tStop, q.t, q.s - q.s1]] : [[0, q.t, q.s]];
-        for (const [t1, t2, S] of areas) {
+        for (const [t1, t2, S] of areas) {                                          // при развороте подпись — по свободную сторону оси
           s += poly([[X(t1), Y(0)], [X(t1), Y(vt(t1))], [X(t2), Y(vt(t2))], [X(t2), Y(0)]], S < 0 ? 'rg-neg' : 'rg-fill');
-          if (X(t2) - X(t1) > 62) s += txt((X(t1) + X(t2)) / 2, S < 0 ? Y(0) + 14 : Y(0) - 6, (q.turn ? 'площадь ' : 's = ') + F(S) + ' м', { a: 'middle' });
+          if (X(t2) - X(t1) > 62) s += txt((X(t1) + X(t2)) / 2, (S > 0) === q.turn ? Y(0) + 14 : Y(0) - 6, (q.turn ? 'площадь ' : 's = ') + F(S) + ' м', { a: 'middle' });
         }
         if (!still) s += path([[X(0), Y(q.v0)], [X(q.t), Y(q.v)]], 'rg-line');
         s += dot(X(0), Y(q.v0));
